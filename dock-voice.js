@@ -17,10 +17,11 @@ function describeRequest(r,lang){
  if(r.kind==="Need An Empty")return es?"Se necesita un remolque vacío en "+source+".":"Empty trailer needed at "+source+".";
  if(r.kind==="Adjust")return es?"Ajustar remolque en "+source+".":"Adjust trailer at "+source+".";
  if(r.kind==="Seal Check")return es?"Revisión de sello solicitada en "+source+".":"Seal check requested at "+source+".";
- if(r.kind!=="Move")return "";
+ if(r.kind!=="Move"&&r.kind!=="Swap")return "";
  let destination=es?"edificio "+r.destinationBuilding:"Building "+r.destinationBuilding;
  if(r.destinationDock!=null)destination+=(es?", puerta ":", Dock ")+dockNumber(r.destinationDock,r.destinationBuilding);
  else if(r.groupName)destination+=(es?", grupo ":", group ")+r.groupName;
+ if(r.kind==="Swap")return es?"Intercambiar remolques entre "+source+" y "+destination+".":"Swap trailers between "+source+" and "+destination+".";
  return es?"Mover desde "+source+" hacia "+destination+".":"Move from "+source+" to "+destination+".";
 }
 const controls=document.createElement("div");controls.className="voice-controls";controls.dataset.noTranslate="";
@@ -66,7 +67,7 @@ function pump(){
 }
 function assignment(h){
  const old=h.old_instruction_type||(h.old_move_to_building?"Move":null),kind=h.new_instruction_type||(h.new_move_to_building?"Move":null);
- return ["Move","Adjust","Seal Check"].includes(kind)&&(old!==kind||h.old_move_to_building!==h.new_move_to_building||h.old_move_to_dock_number!==h.new_move_to_dock_number||JSON.stringify(h.old_move_to_group||null)!==JSON.stringify(h.new_move_to_group||null));
+ return ["Move","Adjust","Seal Check","Swap"].includes(kind)&&(old!==kind||h.old_move_to_building!==h.new_move_to_building||h.old_move_to_dock_number!==h.new_move_to_dock_number||JSON.stringify(h.old_move_to_group||null)!==JSON.stringify(h.new_move_to_group||null));
 }
 async function receive(payload){
  const h=payload.new;if(!h?.id||seen.has(String(h.id)))return;

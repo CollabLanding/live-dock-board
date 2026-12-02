@@ -85,7 +85,7 @@
     .modal-body{padding:18px 20px 22px}.action-choice{border:1px solid var(--border);border-radius:14px;margin-bottom:12px;overflow:hidden}.action-choice>.action-heading{width:100%;border:0;background:#f8fafc;text-align:left;padding:15px 16px;display:flex;align-items:center;justify-content:space-between;font-weight:900;color:var(--text)}
     .action-choice>.action-heading .hint{font-size:12px;color:var(--muted);font-weight:600}.action-panel{padding:15px 16px;border-top:1px solid var(--border)}
     .status-select-row{display:grid;gap:12px;align-items:end}.status-option-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}.status-option-btn{position:relative;min-height:58px;border:2px solid transparent;border-radius:11px;padding:8px 7px;color:#fff;font-size:12px;font-weight:900;line-height:1.15;text-align:center;box-shadow:inset 0 0 0 1px rgba(255,255,255,.22);white-space:normal}.status-option-btn:hover{filter:brightness(.96)}.status-option-btn.selected{border-color:#0f172a;box-shadow:0 0 0 3px rgba(15,23,42,.16),inset 0 0 0 1px rgba(255,255,255,.3)}.status-option-btn.selected::after{content:"✓";position:absolute;top:5px;right:6px;width:18px;height:18px;border-radius:999px;display:grid;place-items:center;background:#fff;color:#0f172a;font-size:11px}.status-option-btn.status-loading{color:#fff}@media(max-width:620px){.status-option-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-    .instruction-type-picker{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}.instruction-type-btn{min-height:48px;border:1px solid var(--border);border-radius:10px;background:#fff;padding:7px 8px;font-size:12px;font-weight:900}.instruction-type-btn.active{border-color:var(--accent);background:#eff6ff;color:var(--accent);box-shadow:0 0 0 2px rgba(37,99,235,.12)}.building-picker{display:grid;grid-template-columns:1fr 1fr;gap:10px}.building-btn{min-height:62px;border:1px solid var(--border);border-radius:12px;background:#fff;font-weight:900}.building-btn.active{border-color:var(--accent);box-shadow:0 0 0 2px rgba(37,99,235,.14);color:var(--accent)}.building-btn.general-selected{background:#eff6ff;border-color:var(--accent);color:var(--accent)}
+    .instruction-type-picker{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}#movePanel .instruction-type-picker{grid-template-columns:repeat(4,minmax(0,1fr))}.instruction-type-btn{min-height:48px;border:1px solid var(--border);border-radius:10px;background:#fff;padding:7px 8px;font-size:12px;font-weight:900}.instruction-type-btn.active{border-color:var(--accent);background:#eff6ff;color:var(--accent);box-shadow:0 0 0 2px rgba(37,99,235,.12)}.building-picker{display:grid;grid-template-columns:1fr 1fr;gap:10px}.building-btn{min-height:62px;border:1px solid var(--border);border-radius:12px;background:#fff;font-weight:900}.building-btn.active{border-color:var(--accent);box-shadow:0 0 0 2px rgba(37,99,235,.14);color:var(--accent)}.building-btn.general-selected{background:#eff6ff;border-color:var(--accent);color:var(--accent)}
     .dock-group-bar{display:flex;flex-wrap:wrap;gap:7px;min-height:40px;margin:12px 0}.dock-group-bar button{border:1px solid var(--border);border-radius:8px;padding:8px 12px;background:var(--panel);color:var(--text);font-weight:800}.dock-group-bar button.selected{background:#2563eb;color:#fff;border-color:#2563eb}.dock-group-bar:empty{display:none}
     .move-help{margin:0 0 12px;color:var(--muted);font-size:12px;line-height:1.45}.move-current,.move-pending{margin:0 0 12px;padding:11px 12px;border-radius:10px;font-size:13px;font-weight:700}.move-current{background:#eff6ff;color:#1e3a8a}.move-pending{background:#f0fdf4;color:#166534}
     .dock-picker-title{margin:15px 0 8px;font-size:13px;color:var(--muted);font-weight:800}.dock-picker{display:grid;grid-template-columns:repeat(10,minmax(42px,1fr));gap:7px}.dock-dest{min-height:44px;border:1px solid var(--border);border-radius:9px;background:#fff;font-weight:900}.dock-dest:hover{border-color:var(--accent);color:var(--accent)}.dock-dest.selected{background:#eff6ff;border-color:var(--accent);color:var(--accent);box-shadow:0 0 0 2px rgba(37,99,235,.12)}.dock-dest.source{opacity:.45;cursor:not-allowed;text-decoration:line-through}.dock-dest.occupied{background:#f8fafc;color:#94a3b8}.dock-dest.selected.occupied{background:#eff6ff;color:var(--accent)}
@@ -550,6 +550,7 @@ body{height:100dvh;overflow:hidden}
           <div class="instruction-type-picker" aria-label="Request type / Tipo de solicitud">
             <button id="requestMoveType" class="instruction-type-btn active" type="button">Move / Mover</button>
             <button id="requestAdjustType" class="instruction-type-btn" type="button">Adjust / Ajustar</button>
+            <button id="requestSwapType" class="instruction-type-btn" type="button">Swap / Intercambiar</button>
             <button id="requestSealType" class="instruction-type-btn" type="button">Seal Check / Revisar sello</button>
           </div>
 
@@ -650,7 +651,7 @@ body{height:100dvh;overflow:hidden}
 <script src="chat-typing.js?v=20261014"></script>
 <script src="table-sort.js?v=20261013"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="dock-voice.js?v=20261023-wall-slots"></script>
+<script src="dock-voice.js?v=20261202-swap"></script>
 <script src="edit-guard.js?v=20261016-rapid-saves"></script>
 <script src="access-control.js?v=20261026-preserve-header"></script>
 <script>
@@ -668,7 +669,7 @@ body{height:100dvh;overflow:hidden}
 
     const $=id=>document.getElementById(id);
     const loginScreen=$("loginScreen"),boardScreen=$("boardScreen"),loginForm=$("loginForm"),loginMessage=$("loginMessage"),email=$("email"),password=$("password"),staySignedIn=$("staySignedIn"),userEmail=$("userEmail"),signOutBtn=$("signOutBtn"),connectionBadge=$("connectionBadge"),summaryCards=$("summaryCards"),historyList=$("historyList"),themeToggle=$("themeToggle"),soundToggle=$("soundToggle"),soundVolume=$("soundVolume"),activeUsersList=$("activeUsersList"),activeUsersCount=$("activeUsersCount"),activitySearch=$("activitySearch"),activitySearchCount=$("activitySearchCount"),historyRangeNote=$("historyRangeNote"),chatList=$("chatList"),chatForm=$("chatForm"),chatInput=$("chatInput"),chatSend=$("chatSend"),chatNote=$("chatNote"),clearChatHistoryBtn=$("clearChatHistory"),chatEmojiToggle=$("chatEmojiToggle"),chatEmojiPicker=$("chatEmojiPicker");
-    const actionBackdrop=$("actionBackdrop"),actionTitle=$("actionTitle"),actionSubtitle=$("actionSubtitle"),hideDockButton=$("hideDockButton"),closeAction=$("closeAction"),statusToggle=$("statusToggle"),moveToggle=$("moveToggle"),statusPanel=$("statusPanel"),movePanel=$("movePanel"),statusOptionGrid=$("statusOptionGrid"),statusSelect=$("statusSelect"),customStatusWrap=$("customStatusWrap"),customStatusText=$("customStatusText"),applyUpdate=$("applyUpdate"),requestMoveType=$("requestMoveType"),requestAdjustType=$("requestAdjustType"),requestSealType=$("requestSealType"),moveDestinationArea=$("moveDestinationArea"),pick100=$("pick100"),pick200=$("pick200"),dockPickerWrap=$("dockPickerWrap"),dockPickerTitle=$("dockPickerTitle"),dockPicker=$("dockPicker"),currentMove=$("currentMove"),pendingMoveEl=$("pendingMove"),clearMove=$("clearMove"),modalMessage=$("modalMessage");
+    const actionBackdrop=$("actionBackdrop"),actionTitle=$("actionTitle"),actionSubtitle=$("actionSubtitle"),hideDockButton=$("hideDockButton"),closeAction=$("closeAction"),statusToggle=$("statusToggle"),moveToggle=$("moveToggle"),statusPanel=$("statusPanel"),movePanel=$("movePanel"),statusOptionGrid=$("statusOptionGrid"),statusSelect=$("statusSelect"),customStatusWrap=$("customStatusWrap"),customStatusText=$("customStatusText"),applyUpdate=$("applyUpdate"),requestMoveType=$("requestMoveType"),requestAdjustType=$("requestAdjustType"),requestSealType=$("requestSealType"),requestSwapType=$("requestSwapType"),moveDestinationArea=$("moveDestinationArea"),pick100=$("pick100"),pick200=$("pick200"),dockPickerWrap=$("dockPickerWrap"),dockPickerTitle=$("dockPickerTitle"),dockPicker=$("dockPicker"),currentMove=$("currentMove"),pendingMoveEl=$("pendingMove"),clearMove=$("clearMove"),modalMessage=$("modalMessage");
     const batchBackdrop=$("batchBackdrop"),batchSubtitle=$("batchSubtitle"),batchSelectedList=$("batchSelectedList"),batchStatusOptionGrid=$("batchStatusOptionGrid"),batchCustomWrap=$("batchCustomWrap"),batchCustomText=$("batchCustomText"),batchInstructionTypeGrid=$("batchInstructionTypeGrid"),batchRequestMove=$("batchRequestMove"),batchRequestAdjust=$("batchRequestAdjust"),batchRequestSeal=$("batchRequestSeal"),batchMoveBuildingWrap=$("batchMoveBuildingWrap"),batchMove100=$("batchMove100"),batchMove200=$("batchMove200"),batchClearRequest=$("batchClearRequest"),hideBatchDocks=$("hideBatchDocks"),closeBatch=$("closeBatch"),cancelBatch=$("cancelBatch"),applyBatchUpdate=$("applyBatchUpdate"),batchMessage=$("batchMessage");
     const moveCompletionBackdrop=$("moveCompletionBackdrop"),moveCompletionSubtitle=$("moveCompletionSubtitle"),moveCompletionDockPicker=$("moveCompletionDockPicker"),moveCompletionMessage=$("moveCompletionMessage"),closeMoveCompletion=$("closeMoveCompletion");
 
@@ -1433,6 +1434,7 @@ body{height:100dvh;overflow:hidden}
     async function loadDockGroups(){const token=++groupLoadVersion;const r=await supabase.from("dock_groups").select("*").order("title");if(r.error)throw r.error;if(token!==groupLoadVersion)return;dockGroups=r.data||[];renderDockGroupBar();}
     function renderDockGroupBar(){
       const bar=$("dockGroupBar");bar.replaceChildren();
+      if(pendingMove?.type!=="Move")return;
       for(const group of dockGroups.filter(g=>Number(g.building)===selectedMoveBuilding)){
         const b=document.createElement("button");b.type="button";b.textContent=group.title;b.classList.toggle("selected",pendingMove?.group?.id===group.id);b.setAttribute("aria-pressed",String(pendingMove?.group?.id===group.id));b.title=group.dock_ids.map(id=>{const d=docks.get(id);return d?dockNumber(d.dock_number,d.building):null}).filter(n=>n!=null).join(", ");
         b.onclick=()=>{pendingMove={type:"Move",building:selectedMoveBuilding,dock:null,group:{id:group.id,title:group.title,dock_ids:group.dock_ids},changed:true,clear:false};dockPicker.querySelectorAll(".dock-dest").forEach(n=>n.classList.remove("selected"));const buildingButton=selectedMoveBuilding===100?pick100:pick200;buildingButton.classList.remove("general-selected");buildingButton.textContent="Building / Edificio "+selectedMoveBuilding;renderDockGroupBar();modalMessage.textContent="Move → B"+selectedMoveBuilding+" · "+group.title;};bar.append(b);
@@ -1447,6 +1449,7 @@ body{height:100dvh;overflow:hidden}
         if(!building)return "MOVE";
         return `MOVE → B${building}${dockNo!=null?` D${dockNumber(dockNo,building)}`:""}`;
       }
+      if(type==="Swap")return building?`SWAP ↔ B${building} D${dockNumber(dockNo,building)}`:"SWAP";
       if(type==="Adjust")return "ADJUST";
       if(type==="Seal Check")return "SEAL CHECK";
       return "";
@@ -1455,7 +1458,7 @@ body{height:100dvh;overflow:hidden}
     function sameInstruction(aType,aBuilding,aDock,bType,bBuilding,bDock){
       const at=aType||null,bt=bType||null;
       if(at!==bt)return false;
-      if(at!=="Move")return true;
+      if(at!=="Move"&&at!=="Swap")return true;
       return sameMove(aBuilding,aDock,bBuilding,bDock);
     }
     async function setDocksCollapsed(dockIds,hidden){if(!access.can("hide_docks"))return false;
@@ -1873,14 +1876,21 @@ body{height:100dvh;overflow:hidden}
       requestMoveType.classList.toggle("active",selected==="Move");
       requestAdjustType.classList.toggle("active",selected==="Adjust");
       requestSealType.classList.toggle("active",selected==="Seal Check");
-      moveDestinationArea.classList.toggle("hidden",selected!=="Move");
-      if(selected!=="Move")dockPickerWrap.classList.add("hidden");
+      requestSwapType.classList.toggle("active",selected==="Swap");
+      moveDestinationArea.classList.toggle("hidden",selected!=="Move"&&selected!=="Swap");
+      if(selected!=="Move"&&selected!=="Swap")dockPickerWrap.classList.add("hidden");
     }
     function selectInstructionType(type){
-      if(!["Move","Adjust","Seal Check"].includes(type))return;
+      if(!["Move","Adjust","Seal Check","Swap"].includes(type))return;
       const current=pendingMove||{type:null,building:null,dock:null,changed:false,clear:false};
-      if(type==="Move"){
-        pendingMove={type:"Move",building:current.type==="Move"?current.building:null,dock:current.type==="Move"?current.dock:null,group:current.type==="Move"?current.group:null,changed:true,clear:false};
+      if(type==="Swap"){
+        selectedMoveBuilding=null;
+        resetMoveButtons();
+        dockPickerWrap.classList.add("hidden");
+        pendingMove={type,building:current.type===type?current.building:null,dock:current.type===type?current.dock:null,changed:true,clear:false};
+      }else if(type==="Move"){
+        if(current.type!=="Move"){selectedMoveBuilding=null;resetMoveButtons();dockPickerWrap.classList.add("hidden");}
+        pendingMove={type,building:current.type===type?current.building:null,dock:current.type===type?current.dock:null,group:current.type===type?current.group:null,changed:true,clear:false};
         showPendingMove(pendingMove.building
           ?`Pending request / Solicitud pendiente: ${instructionLabel("Move",pendingMove.building,pendingMove.dock)}. Press Update / Presione Actualizar to save / para guardar.`
           :"Move selected / Mover seleccionado: choose Building 100 or 200 / elija Edificio 100 o 200.");
@@ -1902,7 +1912,7 @@ body{height:100dvh;overflow:hidden}
     function refreshCurrentMoveDisplay(d){
       const type=activeInstructionType(d);
       if(type){
-        const detail=type==="Move"?`Move to / Mover a ${formatMove(d.move_to_building,d.move_to_dock_number)}${d.move_to_group?" · "+d.move_to_group.title:""}`:instructionLabel(type,null,null);
+        const detail=type==="Move"?`Move to / Mover a ${formatMove(d.move_to_building,d.move_to_dock_number)}${d.move_to_group?" · "+d.move_to_group.title:""}`:instructionLabel(type,d.move_to_building,d.move_to_dock_number);
         currentMove.textContent=`Current request / Solicitud actual: ${detail}`;
         currentMove.classList.remove("hidden");clearMove.classList.remove("hidden");
       }else{
@@ -2009,18 +2019,19 @@ body{height:100dvh;overflow:hidden}
     }
     function renderDestinationDocks(building){
       const btn=building===100?pick100:pick200;
+      const type=pendingMove?.type==="Swap"?"Swap":"Move";
+      const swap=type==="Swap";
 
-      // Selecting a building immediately creates a GENERAL move. The dock list
-      // stays open so the user can optionally choose a specific destination.
-      // If no dock is chosen, pressing Update saves the general move.
+      // Move can target a building. Swap always requires a specific dock.
       resetMoveButtons();
       selectedMoveBuilding=building;
-      pendingMove={type:"Move",building,dock:null,changed:true,clear:false};
-      btn.classList.add("active","general-selected");
-      btn.textContent=`Building / Edificio ${building} ✓ General`;
+      pendingMove={type,building,dock:null,changed:true,clear:false};
+      btn.classList.add("active");
+      btn.classList.toggle("general-selected",!swap);
+      if(!swap)btn.textContent=`Building / Edificio ${building} ✓ General`;
 
       dockPickerWrap.classList.remove("hidden");
-      dockPickerTitle.textContent=`Choose a dock for a specific move, or leave blank for General / Elija una puerta específica o déjelo en blanco para General`;
+      dockPickerTitle.textContent=swap?"Choose a dock to swap with / Elija una puerta para intercambiar":`Choose a dock for a specific move, or leave blank for General / Elija una puerta específica o déjelo en blanco para General`;
       dockPicker.innerHTML="";renderDockGroupBar();
 
       showPendingMove(`Pending move / Movimiento pendiente: ${formatMove(building,null)}. Choose a dock below for a specific move, or press Update / Presione Actualizar for General.`);
@@ -2033,10 +2044,11 @@ body{height:100dvh;overflow:hidden}
         const b=document.createElement("button");b.type="button";b.className="dock-dest";b.textContent=dockNumber(n,building);
         const isSource=source&&dest.id===source.id;const occupied=normalizedStatus(dest.status)!=="Open Dock";
         if(isSource){b.classList.add("source");b.disabled=true;b.title="This is the current dock / Esta es la puerta actual"}
-        else if(occupied){b.classList.add("occupied");b.title=`Currently / Actualmente ${STATUS_BILINGUAL[normalizedStatus(dest.status)]||dest.status}`}
+        else if(swap&&(!occupied||dest.is_hidden||activeInstructionType(dest))){b.disabled=true;b.title="Swap requires an occupied, visible dock without an active request.";}
+        else if(occupied){if(!swap)b.classList.add("occupied");b.title=`Currently / Actualmente ${STATUS_BILINGUAL[normalizedStatus(dest.status)]||dest.status}`}
 
         b.addEventListener("click",()=>{
-          pendingMove={type:"Move",building,dock:n,group:null,changed:true,clear:false};renderDockGroupBar();
+          pendingMove={type,building,dock:n,group:null,changed:true,clear:false};renderDockGroupBar();
           [...dockPicker.querySelectorAll(".dock-dest")].forEach(x=>x.classList.remove("selected"));
           b.classList.add("selected");
           btn.classList.remove("general-selected");
@@ -2081,6 +2093,11 @@ body{height:100dvh;overflow:hidden}
 
       const currentInstructionType=activeInstructionType(current);
 
+      if(pendingMove?.changed&&pendingMove.type==="Swap"&&(newStatus==="Open Dock"||pendingMove.dock==null)){
+        modalMessage.style.color="#b91c1c";
+        modalMessage.textContent="Swap requires two occupied docks. Choose a building and dock.";
+        return;
+      }
       if(statusChanged&&newStatus==="Open Dock"){
         payload.instruction_type=null;
         payload.move_to_building=null;payload.move_to_dock_number=null;payload.move_instruction_at=null;
@@ -2090,16 +2107,16 @@ body{height:100dvh;overflow:hidden}
           payload.instruction_type=null;
           payload.move_to_building=null;payload.move_to_dock_number=null;payload.move_instruction_at=null;
           payload.move_timer_paused_at=null;payload.move_timer_paused_ms=0;
-        }else if(pendingMove.type==="Move"){
+        }else if(pendingMove.type==="Move"||pendingMove.type==="Swap"){
           if(pendingMove.building==null){
             modalMessage.style.color="#b91c1c";
             modalMessage.textContent="Choose Building 100 or Building 200 for a Move / Elija Edificio 100 o 200 para Mover.";
             return;
           }
-          payload.instruction_type="Move";
+          payload.instruction_type=pendingMove.type;
           payload.move_to_building=pendingMove.building;
           payload.move_to_dock_number=pendingMove.dock;
-          if(!sameInstruction(currentInstructionType,current.move_to_building,current.move_to_dock_number,"Move",pendingMove.building,pendingMove.dock)){
+          if(!sameInstruction(currentInstructionType,current.move_to_building,current.move_to_dock_number,pendingMove.type,pendingMove.building,pendingMove.dock)){
             payload.move_instruction_at=new Date().toISOString();
             payload.move_timer_paused_at=null;payload.move_timer_paused_ms=0;
           }
@@ -2151,6 +2168,7 @@ body{height:100dvh;overflow:hidden}
     function historyInstructionLabel(h,which){
       const type=historyInstructionType(h,which);
       if(!type)return "";
+      if(type==="Swap")return "Swap ↔ "+historyMoveLabel(h[which+"_move_to_building"],h[which+"_move_to_dock_number"]);
       if(type==="Move")return `Move → ${historyMoveLabel(h[`${which}_move_to_building`],h[`${which}_move_to_dock_number`])}${h[`${which}_move_to_group`]?" · "+h[`${which}_move_to_group`].title:""}`;
       return type;
     }
@@ -2323,7 +2341,7 @@ body{height:100dvh;overflow:hidden}
         const requestType=historyInstructionType(h,"new");
         const sealCheck=requestAssignment&&requestType==="Seal Check";
         const completed=h.activity_status==="Done";
-        if(completed){parts.length=0;parts.push(safe((requestType||"Request")+" completed")+(requestType==="Move"?" → "+safe(historyMoveLabel(h.new_move_to_building,h.new_move_to_dock_number))+(h.new_move_to_group?" · "+safe(h.new_move_to_group.title):""):""));}
+        if(completed){parts.length=0;parts.push(safe((requestType||"Request")+" completed")+(requestType==="Move"||requestType==="Swap"?(requestType==="Swap"?" ↔ ":" → ")+safe(historyMoveLabel(h.new_move_to_building,h.new_move_to_dock_number))+(h.new_move_to_group?" · "+safe(h.new_move_to_group.title):""):""));}
         const actionable=requestAssignment&&!sealCheck&&!completed&&access.can("respond_moves");
         const meta=ACTIVITY_META[h.activity_status],expanded=String(expandedActivityId??"")===String(h.id);
         const badge=meta?`<span class="activity-response ${meta.badge}">${safe(h.activity_status)}</span>`:"";
@@ -2673,6 +2691,7 @@ body{height:100dvh;overflow:hidden}
     });
     requestMoveType.addEventListener("click",()=>selectInstructionType("Move"));
     requestAdjustType.addEventListener("click",()=>selectInstructionType("Adjust"));
+    requestSwapType.addEventListener("click",()=>selectInstructionType("Swap"));
     requestSealType.addEventListener("click",()=>selectInstructionType("Seal Check"));
     let dockUpdatePending=false;
     applyUpdate.addEventListener("click",async()=>{
@@ -2692,8 +2711,8 @@ body{height:100dvh;overflow:hidden}
       event.preventDefault();
       if(!applyUpdate.disabled)applyUpdate.click();
     });
-    pick100.addEventListener("click",()=>{renderInstructionTypeButtons("Move");renderDestinationDocks(100)});
-    pick200.addEventListener("click",()=>{renderInstructionTypeButtons("Move");renderDestinationDocks(200)});
+    pick100.addEventListener("click",()=>{renderInstructionTypeButtons(pendingMove?.type==="Swap"?"Swap":"Move");renderDestinationDocks(100)});
+    pick200.addEventListener("click",()=>{renderInstructionTypeButtons(pendingMove?.type==="Swap"?"Swap":"Move");renderDestinationDocks(200)});
     clearMove.addEventListener("click",markClearMove);
     closeMoveCompletion.addEventListener("click",closeMoveCompletionPicker);
     moveCompletionBackdrop.addEventListener("click",event=>{
