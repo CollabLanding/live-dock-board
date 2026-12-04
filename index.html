@@ -393,11 +393,11 @@ body{height:100dvh;overflow:hidden}
 </style>
 <style>.trailer-assignment-dot.downed,.trailer-assignment-dot.downed.assigned{background:#ef4444}</style>
 <style>
-.site-map{display:grid;grid-template-columns:minmax(146px,22%) minmax(44px,10%) minmax(0,1fr);align-items:stretch;margin-bottom:10px}
+.site-map{display:grid;grid-template-columns:130px minmax(44px,10%) minmax(0,1fr);align-items:stretch;margin-bottom:10px}
 .site-west,.site-road{position:relative;min-width:0}
 .site-road svg,.site-west>svg{position:absolute;inset:0;width:100%;height:100%;color:var(--border);pointer-events:none}
 .site-west{display:flex;align-items:stretch;padding:10px 11% 23px 10%;gap:5px}
-.site-west .building-body{flex:1;min-width:0;margin:0;padding:4px;text-align:center;font-size:clamp(10px,1.1vw,16px)}
+.site-west .building-body{flex:0 0 32px;min-width:0;margin:0;padding:4px;writing-mode:vertical-rl;white-space:nowrap;font-size:13px}
 .site-east{display:grid;grid-template-rows:minmax(0,1fr) 30%;min-width:0}
 .site-east .dock-board-panel{display:grid;grid-template-rows:minmax(0,1fr) auto;min-width:0;margin:0}
 .site-east .yard-label{height:auto;margin:0}
@@ -427,19 +427,8 @@ body{height:100dvh;overflow:hidden}
  .yard-trailer-panels .active-trailers-list{max-height:180px}
 }
 
-.planters-label{position:absolute;left:42%;top:42%;transform:translateX(-50%);writing-mode:vertical-rl;padding:4px 2px;background:var(--bg);color:var(--muted);font-size:11px;font-weight:800;white-space:nowrap}
-#b300{flex-direction:column;justify-content:flex-end;min-width:0;width:74px;max-width:52%;gap:3px}
-#b300 .dock-cell{width:100%;min-width:0;flex:0 0 auto}
-#b300 .dock-static-note{height:auto;min-height:0;font-size:10px}
-#b300 .dock-cell>.dock-button{height:59px;min-height:59px;max-height:59px;flex-basis:59px}
-#b300 .dock-number{font-size:16px}
-#b300 .dock-status{margin-top:3px}
-#b300 .dock-trailer-target{height:19px;padding-top:2px;gap:2px}
-#b300 .dock-trailer-number{font-size:10px}
-#b300 .dock-hidden-bar{width:100%;height:15px;min-height:15px;flex-basis:15px}
-#b300 .dock-hidden-bar span{writing-mode:horizontal-tb;transform:none}
-#b300 .seal-done-btn{top:2px;right:2px;min-height:17px;padding:1px 3px;font-size:7px}
-#b300 .dock-button.has-seal-check .dock-number{padding-top:9px}
+#b300{flex-direction:column;justify-content:flex-end;min-width:0;width:62px}
+#b300 .dock-cell{width:100%;flex:0 0 auto}
 .building-picker{grid-template-columns:repeat(3,minmax(0,1fr))}
 </style>
 </head>
@@ -494,7 +483,6 @@ body{height:100dvh;overflow:hidden}
           <path d="M42 0V100 M0 31H42 M42 4H80Q89 4 89 9V80Q89 85 81 85H42 M82 85H100"
                 fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
         </svg>
-        <span class="planters-label">Planters Rd</span>
       </div>
       <div class="site-east">
     <section class="panel dock-board-panel">
