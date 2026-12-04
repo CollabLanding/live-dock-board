@@ -399,6 +399,30 @@ body{height:100dvh;overflow:hidden}
 @media(max-width:1250px){.board-sidebar{grid-template-rows:auto auto auto auto}}
 </style>
 <style>.trailer-assignment-dot.downed,.trailer-assignment-dot.downed.assigned{background:#ef4444}</style>
+<style>
+.site-map{display:grid;grid-template-columns:minmax(146px,22%) minmax(44px,10%) minmax(0,1fr);align-items:stretch;margin-bottom:10px}
+.site-west,.site-road{position:relative;min-width:0}
+.site-road svg,.site-west>svg{position:absolute;inset:0;width:100%;height:100%;color:var(--border);pointer-events:none}
+.site-west{display:flex;align-items:stretch;padding:10px 11% 23px 10%;gap:5px}
+.site-west .building-body{flex:1;min-width:0;margin:0;padding:4px;text-align:center;font-size:clamp(10px,1.1vw,16px)}
+.site-east{display:grid;grid-template-rows:minmax(0,1fr) 30%;min-width:0}
+.site-east .dock-board-panel{display:grid;grid-template-rows:minmax(0,1fr) auto;min-width:0;margin:0}
+.site-east .yard-label{height:auto;margin:0 4px 0 0}
+.planters-label{position:absolute;left:42%;top:42%;transform:translateX(-50%);writing-mode:vertical-rl;padding:4px 2px;background:var(--bg);color:var(--muted);font-size:11px;font-weight:800;white-space:nowrap}
+#b300{flex-direction:column;justify-content:flex-end;min-width:0;width:74px;max-width:52%;gap:3px}
+#b300 .dock-cell{width:100%;min-width:0;flex:0 0 auto}
+#b300 .dock-static-note{height:auto;min-height:0;font-size:10px}
+#b300 .dock-cell>.dock-button{height:59px;min-height:59px;max-height:59px;flex-basis:59px}
+#b300 .dock-number{font-size:16px}
+#b300 .dock-status{margin-top:3px}
+#b300 .dock-trailer-target{height:19px;padding-top:2px;gap:2px}
+#b300 .dock-trailer-number{font-size:10px}
+#b300 .dock-hidden-bar{width:100%;height:15px;min-height:15px;flex-basis:15px}
+#b300 .dock-hidden-bar span{writing-mode:horizontal-tb;transform:none}
+#b300 .seal-done-btn{top:2px;right:2px;min-height:17px;padding:1px 3px;font-size:7px}
+#b300 .dock-button.has-seal-check .dock-number{padding-top:9px}
+.building-picker{grid-template-columns:repeat(3,minmax(0,1fr))}
+</style>
 </head>
 <body>
 <div id="app">
@@ -438,6 +462,22 @@ body{height:100dvh;overflow:hidden}
 
     <div class="board-grid">
       <div class="board-main">
+    <div class="site-map">
+      <section class="site-west" aria-label="Building 300, west-side docks">
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M4 0V97H95V0 M95 31H100" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+        </svg>
+        <div id="b300" class="dock-row"></div>
+        <div class="building-body">BUILDING 300</div>
+      </section>
+      <div class="site-road">
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M42 0V100 M0 31H42 M42 4H80Q89 4 89 9V80Q89 85 81 85H42 M82 85H100"
+                fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+        </svg>
+        <span class="planters-label">Planters Rd</span>
+      </div>
+      <div class="site-east">
     <section class="panel dock-board-panel">
       <div class="building-body">BUILDING 100</div>
       <div class="dock-scroll"><div id="b100" class="dock-row thirty"></div></div>
@@ -450,6 +490,9 @@ body{height:100dvh;overflow:hidden}
         </g>
       </svg>
       <strong>Parking</strong>
+    </div>
+
+      </div>
     </div>
 
     <section class="panel dock-board-panel">
@@ -558,6 +601,7 @@ body{height:100dvh;overflow:hidden}
             <div class="building-picker">
               <button id="pick100" class="building-btn" type="button">Building 100 / Edificio 100</button>
               <button id="pick200" class="building-btn" type="button">Building 200 / Edificio 200</button>
+              <button id="pick300" class="building-btn" type="button">Building 300 / Edificio 300</button>
             </div>
             <div id="dockPickerWrap" class="hidden">
               <div id="dockGroupBar" class="dock-group-bar" aria-label="Grouping"></div><div id="dockPickerTitle" class="hidden"></div>
@@ -607,6 +651,7 @@ body{height:100dvh;overflow:hidden}
           <div class="building-picker">
             <button id="batchMove100" class="building-btn" type="button">Building 100</button>
             <button id="batchMove200" class="building-btn" type="button">Building 200</button>
+            <button id="batchMove300" class="building-btn" type="button">Building 300</button>
           </div>
           
         </div>
@@ -1295,6 +1340,7 @@ body{height:100dvh;overflow:hidden}
       batchMoveBuildingWrap.classList.toggle("hidden",batchInstructionValue!=="Move");
       batchMove100.classList.toggle("active",batchInstructionValue==="Move"&&batchMoveBuilding===100);
       batchMove200.classList.toggle("active",batchInstructionValue==="Move"&&batchMoveBuilding===200);
+      $("batchMove300").classList.toggle("active",batchInstructionValue==="Move"&&batchMoveBuilding===300);
 
       batchClearRequest.classList.toggle("active",batchClearInstruction);
     }
@@ -1385,7 +1431,7 @@ body{height:100dvh;overflow:hidden}
           if(batchInstructionValue==="Move"){
             if(batchMoveBuilding==null){
               batchMessage.style.color="#b91c1c";
-              batchMessage.textContent="Choose Building 100 or 200 for the batch Move / Elija Edificio 100 o 200.";
+              batchMessage.textContent="Choose a building for the batch Move / Elija un edificio.";
               return;
             }
             full.instruction_type="Move";
@@ -1429,7 +1475,7 @@ body{height:100dvh;overflow:hidden}
       renderEverything();
       await loadHistory();
     }
-    function renderEverything(){renderRow("b100",rowDocks(100,"Parking Lot",false));renderRow("b200Parking",rowDocks(200,"Parking Lot",true));renderRow("b200Opposite",rowDocks(200,"Opposite Side",false));renderSummary();renderTrailerLists();access.apply()}
+    function renderEverything(){renderRow("b300",rowDocks(300,"Opposite Side",false));renderRow("b100",rowDocks(100,"Parking Lot",false));renderRow("b200Parking",rowDocks(200,"Parking Lot",true));renderRow("b200Opposite",rowDocks(200,"Opposite Side",false));renderSummary();renderTrailerLists();access.apply()}
     let dockGroups=[],groupChannel=null,groupLoadVersion=0;
     async function loadDockGroups(){const token=++groupLoadVersion;const r=await supabase.from("dock_groups").select("*").order("title");if(r.error)throw r.error;if(token!==groupLoadVersion)return;dockGroups=r.data||[];renderDockGroupBar();}
     function renderDockGroupBar(){
@@ -1437,7 +1483,7 @@ body{height:100dvh;overflow:hidden}
       if(pendingMove?.type!=="Move")return;
       for(const group of dockGroups.filter(g=>Number(g.building)===selectedMoveBuilding)){
         const b=document.createElement("button");b.type="button";b.textContent=group.title;b.classList.toggle("selected",pendingMove?.group?.id===group.id);b.setAttribute("aria-pressed",String(pendingMove?.group?.id===group.id));b.title=group.dock_ids.map(id=>{const d=docks.get(id);return d?dockNumber(d.dock_number,d.building):null}).filter(n=>n!=null).join(", ");
-        b.onclick=()=>{pendingMove={type:"Move",building:selectedMoveBuilding,dock:null,group:{id:group.id,title:group.title,dock_ids:group.dock_ids},changed:true,clear:false};dockPicker.querySelectorAll(".dock-dest").forEach(n=>n.classList.remove("selected"));const buildingButton=selectedMoveBuilding===100?pick100:pick200;buildingButton.classList.remove("general-selected");buildingButton.textContent="Building / Edificio "+selectedMoveBuilding;renderDockGroupBar();modalMessage.textContent="Move → B"+selectedMoveBuilding+" · "+group.title;};bar.append(b);
+        b.onclick=()=>{pendingMove={type:"Move",building:selectedMoveBuilding,dock:null,group:{id:group.id,title:group.title,dock_ids:group.dock_ids},changed:true,clear:false};dockPicker.querySelectorAll(".dock-dest").forEach(n=>n.classList.remove("selected"));const buildingButton=$("pick"+selectedMoveBuilding);buildingButton.classList.remove("general-selected");buildingButton.textContent="Building / Edificio "+selectedMoveBuilding;renderDockGroupBar();modalMessage.textContent="Move → B"+selectedMoveBuilding+" · "+group.title;};bar.append(b);
       }
     }
     function activeInstructionType(d){
@@ -1893,7 +1939,7 @@ body{height:100dvh;overflow:hidden}
         pendingMove={type,building:current.type===type?current.building:null,dock:current.type===type?current.dock:null,group:current.type===type?current.group:null,changed:true,clear:false};
         showPendingMove(pendingMove.building
           ?`Pending request / Solicitud pendiente: ${instructionLabel("Move",pendingMove.building,pendingMove.dock)}. Press Update / Presione Actualizar to save / para guardar.`
-          :"Move selected / Mover seleccionado: choose Building 100 or 200 / elija Edificio 100 o 200.");
+          :"Move selected / Mover seleccionado: choose a building / elija un edificio.");
       }else{
         selectedMoveBuilding=null;
         resetMoveButtons();
@@ -1905,8 +1951,11 @@ body{height:100dvh;overflow:hidden}
       modalMessage.textContent="";
     }
     function resetMoveButtons(){
-      pick100.classList.remove("active","general-selected");pick200.classList.remove("active","general-selected");
-      pick100.textContent="Building 100 / Edificio 100";pick200.textContent="Building 200 / Edificio 200";
+      for(const building of [100,200,300]){
+        const button=$("pick"+building);
+        button.classList.remove("active","general-selected");
+        button.textContent=`Building ${building} / Edificio ${building}`;
+      }
     }
     function showPendingMove(_text){}
     function refreshCurrentMoveDisplay(d){
@@ -2018,7 +2067,7 @@ body{height:100dvh;overflow:hidden}
       modalMessage.style.color="#047857";modalMessage.textContent=success;return data
     }
     function renderDestinationDocks(building){
-      const btn=building===100?pick100:pick200;
+      const btn=$("pick"+building);
       const type=pendingMove?.type==="Swap"?"Swap":"Move";
       const swap=type==="Swap";
 
@@ -2110,7 +2159,7 @@ body{height:100dvh;overflow:hidden}
         }else if(pendingMove.type==="Move"||pendingMove.type==="Swap"){
           if(pendingMove.building==null){
             modalMessage.style.color="#b91c1c";
-            modalMessage.textContent="Choose Building 100 or Building 200 for a Move / Elija Edificio 100 o 200 para Mover.";
+            modalMessage.textContent="Choose a building for a Move / Elija un edificio para mover.";
             return;
           }
           payload.instruction_type=pendingMove.type;
@@ -2482,7 +2531,8 @@ body{height:100dvh;overflow:hidden}
       if((e.key==="Enter"||e.key===" ")&&e.target.matches(".activity-item.actionable")){e.preventDefault();const id=String(e.target.dataset.activityId);expandedActivityId=String(expandedActivityId??"")===id?null:id;renderHistory(historyItems)}
     });
     function renderChangedDockRows(changed){
-      const ids=new Set(changed.filter(Boolean).map(d=>d.building===100?"b100":d.side==="Parking Lot"?"b200Parking":"b200Opposite"));
+      const ids=new Set(changed.filter(Boolean).map(d=>d.building===300?"b300":d.building===100?"b100":d.side==="Parking Lot"?"b200Parking":"b200Opposite"));
+      if(ids.has("b300"))renderRow("b300",rowDocks(300,"Opposite Side",false));
       if(ids.has("b100"))renderRow("b100",rowDocks(100,"Parking Lot",false));
       if(ids.has("b200Parking"))renderRow("b200Parking",rowDocks(200,"Parking Lot",true));
       if(ids.has("b200Opposite"))renderRow("b200Opposite",rowDocks(200,"Opposite Side",false));
@@ -2652,6 +2702,7 @@ body{height:100dvh;overflow:hidden}
     batchRequestSeal.addEventListener("click",()=>selectBatchInstruction("Seal Check"));
     batchMove100.addEventListener("click",()=>{batchMoveBuilding=100;batchClearInstruction=false;renderBatchInstructionChoices();batchMessage.textContent=""});
     batchMove200.addEventListener("click",()=>{batchMoveBuilding=200;batchClearInstruction=false;renderBatchInstructionChoices();batchMessage.textContent=""});
+    $("batchMove300").addEventListener("click",()=>{batchMoveBuilding=300;batchClearInstruction=false;renderBatchInstructionChoices();batchMessage.textContent=""});
     batchClearRequest.addEventListener("click",clearBatchInstructionSelection);
     hideBatchDocks.addEventListener("click",hideSelectedBatchDocks);
     applyBatchUpdate.addEventListener("click",applyBatchStatusUpdate);
@@ -2713,6 +2764,7 @@ body{height:100dvh;overflow:hidden}
     });
     pick100.addEventListener("click",()=>{renderInstructionTypeButtons(pendingMove?.type==="Swap"?"Swap":"Move");renderDestinationDocks(100)});
     pick200.addEventListener("click",()=>{renderInstructionTypeButtons(pendingMove?.type==="Swap"?"Swap":"Move");renderDestinationDocks(200)});
+    $("pick300").addEventListener("click",()=>{renderInstructionTypeButtons(pendingMove?.type==="Swap"?"Swap":"Move");renderDestinationDocks(300)});
     clearMove.addEventListener("click",markClearMove);
     closeMoveCompletion.addEventListener("click",closeMoveCompletionPicker);
     moveCompletionBackdrop.addEventListener("click",event=>{

@@ -1,12 +1,12 @@
 window.createDockGroupManager=function(sb,getDocks,isAdmin){
  const dialog=document.createElement("dialog");dialog.className="dock-groups-dialog";
- dialog.innerHTML='<div class="dialog-heading"><h2>Grouping</h2><button type="button" data-close aria-label="Close">×</button></div><div class="group-tools"><select data-existing aria-label="Saved grouping"><option value="">New grouping</option></select><button type="button" data-new>New</button></div><form><div class="row"><label>Title<input data-title maxlength="80" required></label><label>Building<select data-building><option value="100">Building 100</option><option value="200">Building 200</option></select></label></div><div data-docks></div><p data-message role="status"></p><div class="form-actions"><button type="button" class="danger" data-delete hidden>Delete Group</button><button type="button" data-close>Cancel</button><button class="primary" data-save>Save Group</button></div></form>';
+ dialog.innerHTML='<div class="dialog-heading"><h2>Grouping</h2><button type="button" data-close aria-label="Close">×</button></div><div class="group-tools"><select data-existing aria-label="Saved grouping"><option value="">New grouping</option></select><button type="button" data-new>New</button></div><form><div class="row"><label>Title<input data-title maxlength="80" required></label><label>Building<select data-building><option value="100">Building 100</option><option value="200">Building 200</option><option value="300">Building 300</option></select></label></div><div data-docks></div><p data-message role="status"></p><div class="form-actions"><button type="button" class="danger" data-delete hidden>Delete Group</button><button type="button" data-close>Cancel</button><button class="primary" data-save>Save Group</button></div></form>';
  document.body.append(dialog);const $=s=>dialog.querySelector(s);
  let groups=[],editing=null,selected=new Set(),saving=false;
  const message=text=>$("[data-message]").textContent=text;
  function draw(){
   const building=Number($("[data-building]").value),host=$("[data-docks]");host.replaceChildren();
-  for(const n of [100,200]){
+  for(const n of [100,200,300]){
    const section=document.createElement("section"),h=document.createElement("h3"),grid=document.createElement("div");h.textContent="Building "+n;grid.className="group-dock-grid";
    for(const dock of getDocks().filter(d=>Number(d.building)===n).sort((a,b)=>dockPosition(a.building,a.dock_number)-dockPosition(b.building,b.dock_number))){
     const b=document.createElement("button");b.type="button";b.textContent=dockNumber(dock.dock_number,dock.building);b.disabled=saving||building!==n;b.className=selected.has(dock.id)?"selected":"";b.setAttribute("aria-pressed",String(selected.has(dock.id)));b.title="Building "+n+" · Dock "+dockNumber(dock.dock_number,dock.building)+" · "+dock.side;
