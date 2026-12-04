@@ -395,7 +395,7 @@ body{height:100dvh;overflow:hidden}
 <style>.trailer-assignment-dot.downed,.trailer-assignment-dot.downed.assigned{background:#ef4444}</style>
 <style>
 #boardScreen .yard-page-content{max-width:none;padding-inline:10px}
-.site-map{display:grid;grid-template-columns:230px minmax(112px,1fr) minmax(0,max-content);grid-template-rows:auto auto 1fr;align-items:start;min-width:0}
+.site-map{display:grid;grid-template-columns:230px minmax(112px,1fr) minmax(0,max-content);grid-template-rows:auto auto 1fr;align-items:start;margin-bottom:10px}
 .site-east{display:contents}
 .site-building-300{grid-column:1;grid-row:1/4;align-self:stretch;margin-bottom:0;position:relative;display:grid;grid-template-columns:62px minmax(0,1fr);gap:10px;width:min(100%,230px)}
 .site-building-300 .building-body{margin:0;writing-mode:vertical-rl;transform:rotate(180deg)}
@@ -428,15 +428,11 @@ body{height:100dvh;overflow:hidden}
  .site-building-100,.site-east .yard-label,.site-building-200{grid-column:1;grid-row:auto}
  .site-street,.site-road,.site-dock-road,.site-side-parking,.yard-road-entry{display:none}
 }
-.yard-layout{display:grid;grid-template-columns:220px minmax(0,1fr) clamp(354px,24vw,478px);gap:12px;margin-bottom:10px}
-.yard-layout>.dock-history-panel{grid-column:1;display:flex;flex-direction:column;contain:size;min-width:0;min-height:240px;margin-bottom:0}
-.yard-layout>.site-map{grid-column:2}
-.yard-layout>.yard-trailer-panels{grid-column:3;contain:size}
-.yard-layout>.dock-history-panel,.yard-layout>.site-map,.yard-layout>.yard-trailer-panels{grid-row:1}
-.dock-history-panel .activity-title-row,.dock-history-panel .activity-search-wrap{width:100%;min-width:0}
-.dock-history-panel .activity-search{flex:1;min-width:0}
-.dock-history-panel .activity-list{flex:1;min-height:0;max-height:none}
-.yard-workspace{display:grid;grid-template-columns:290px minmax(0,1fr);gap:12px}
+.yard-workspace .dock-history-panel .activity-title-row,.yard-workspace .dock-history-panel .activity-search-wrap{width:100%;min-width:0}
+.yard-workspace .dock-history-panel .activity-search{flex:1;min-width:0}
+.yard-workspace .dock-history-panel .activity-list{flex:1;min-height:0;max-height:none}
+.yard-workspace{display:grid;grid-template-columns:minmax(0,1fr) 290px minmax(0,1fr) 478px;align-items:stretch;gap:12px}
+.yard-workspace>.dock-history-panel{display:flex;flex-direction:column;contain:size;min-height:240px}
 .yard-workspace>.panel,.yard-trailer-panels>.panel{min-width:0;margin-bottom:0}
 .yard-trailer-panels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;min-width:0}
 .yard-trailer-panels:not(:has(>.panel:not([data-dock-denied="true"]))){display:none}
@@ -457,19 +453,16 @@ body{height:100dvh;overflow:hidden}
 .yard-workspace .chat-form{grid-template-columns:30px minmax(0,1fr) auto;gap:4px}
 .yard-workspace .chat-emoji-toggle{width:30px;min-width:30px}
 .yard-workspace .chat-form .primary{padding-inline:7px}
-@media(max-width:1200px){
- .yard-layout{grid-template-columns:minmax(220px,1fr) minmax(354px,478px)}
- .yard-layout>.site-map{grid-column:1/-1;grid-row:1}
- .yard-layout>.dock-history-panel{grid-row:2}
- .yard-layout>.yard-trailer-panels{grid-column:2;grid-row:2}
+@media(max-width:1400px){
+ .yard-workspace{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .yard-trailer-panels{width:min(100%,478px)}
 }
-@media(max-width:650px){
- .yard-layout,.yard-workspace{grid-template-columns:minmax(0,1fr)}
- .yard-layout>.dock-history-panel,.yard-layout>.yard-trailer-panels{grid-column:1}
- .yard-layout>.yard-trailer-panels{grid-row:3}
+@media(max-width:1000px){
+ .yard-workspace>.trailer-history-panel{grid-column:1/-1}
 }
 @media(max-width:560px){
- .yard-layout>.yard-trailer-panels{grid-template-columns:minmax(0,1fr);contain:none;min-height:0}
+ .yard-workspace{grid-template-columns:minmax(0,1fr)}
+ .yard-trailer-panels{grid-template-columns:minmax(0,1fr);min-height:0}
  .yard-trailer-panels .active-trailers-list{flex:auto;max-height:180px}
 }
 
@@ -514,20 +507,6 @@ body{height:100dvh;overflow:hidden}
 
     <div class="board-grid">
       <div class="board-main">
-    <div class="yard-layout">
-      <section class="panel dock-history-panel">
-        <div class="section-heading activity-heading">
-          <div class="activity-title-row">
-            <h2>Recent Activity</h2>
-            <div class="activity-search-wrap">
-              <input id="activitySearch" class="activity-search" type="search" placeholder="Search activity…" autocomplete="off" aria-label="Search recent activity">
-              <span id="activitySearchCount" class="activity-search-count"></span>
-            </div>
-          </div>
-          <p id="historyRangeNote" hidden></p>
-        </div>
-        <div id="historyList" class="activity-list"></div>
-      </section>
     <div class="site-map">
       <section class="panel dock-board-panel site-building-300" aria-label="Building 300, west-side docks">
         <div class="site-dock-road" aria-hidden="true"></div>
@@ -572,17 +551,23 @@ body{height:100dvh;overflow:hidden}
       </div>
     </div>
 
-      <div class="yard-trailer-panels">
-      <section class="panel active-trailers-panel" aria-labelledby="activeTrailersTitle"><div class="active-users-heading"><h2 id="activeTrailersTitle">Active<br>Trailers</h2><span class="active-count">27</span></div><ul class="active-trailers-list"><li>GPS5150</li><li>H08819</li><li>H15257</li><li>H15643</li><li>H15649</li><li>H15761</li><li>H15817</li><li>H15819</li><li>U85250</li><li>U98219</li><li>W00514</li><li>W02111</li><li>W04979</li><li>W10657</li><li>W23496</li><li>W23867</li><li>W24822</li><li>W25727</li><li>W83691</li><li>W84716</li><li>W84935</li><li>W85767</li><li>W86005</li><li>W87588</li><li>W92475</li><li>W99595</li><li>Y10505</li></ul></section>
-
-      <section class="panel active-trailers-panel storage-trailers-panel" aria-labelledby="storageTrailersTitle"><div class="active-users-heading"><h2 id="storageTrailersTitle">Storage Trailers</h2><span class="active-count">14</span></div><ul class="active-trailers-list"><li><span>318420</span><small class="active-trailer-location"><span>Allen</span><span>Storage</span></small></li><li><span>H15645</span><small class="active-trailer-location"><span>Allen</span><span>Storage</span></small></li><li><span>H15827</span><small class="active-trailer-location"><span>Allen</span><span>Storage</span></small></li><li><span>U90770</span><small class="active-trailer-location"><span>SV</span><span>Storage</span></small></li><li><span>U92344</span><small class="active-trailer-location"><span>Allen</span><span>Storage</span></small></li><li><span>U94421</span><small class="active-trailer-location"><span>SV</span><span>Storage</span></small></li><li><span>U95524</span><small class="active-trailer-location"><span>SV</span><span>Storage</span></small></li><li><span>W03511</span><small class="active-trailer-location"><span>Allen</span><span>Storage</span></small></li><li>W43897</li><li><span>W45858</span><small class="active-trailer-location"><span>Allen</span><span>Storage</span></small></li><li>W48970</li><li><span>Y10496</span><small class="active-trailer-location"><span>Allen</span><span>Storage</span></small></li><li><span>Y10509</span><small class="active-trailer-location"><span>Allen</span><span>Storage</span></small></li><li><span>Y10512</span><small class="active-trailer-location"><span>Allen</span><span>Storage</span></small></li></ul></section>
-      <section class="panel active-trailers-panel downed-trailers-panel" aria-labelledby="downedTrailersTitle"><div class="active-users-heading"><h2 id="downedTrailersTitle">Downed Trailers</h2><span class="active-count">0</span></div><ul class="active-trailers-list"></ul></section>
-      </div>
-    </div>
-
     <section id="summaryCards" class="summary-grid"></section>
 
     <div class="yard-workspace">
+      <section class="panel dock-history-panel">
+        <div class="section-heading activity-heading">
+          <div class="activity-title-row">
+            <h2>Recent Activity</h2>
+            <div class="activity-search-wrap">
+              <input id="activitySearch" class="activity-search" type="search" placeholder="Search activity…" autocomplete="off" aria-label="Search recent activity">
+              <span id="activitySearchCount" class="activity-search-count"></span>
+            </div>
+          </div>
+          <p id="historyRangeNote" hidden></p>
+        </div>
+        <div id="historyList" class="activity-list"></div>
+      </section>
+
       <section class="panel trailer-history-panel" aria-labelledby="trailerActivityTitle">
         <div class="section-heading"><div><h2 id="trailerActivityTitle">Trailer Activity</h2></div></div>
         <div id="trailerActivityList" class="activity-list" aria-live="polite"><div class="activity-empty">No trailer activity yet.</div></div>
@@ -607,6 +592,12 @@ body{height:100dvh;overflow:hidden}
         </form>
         </div>
       </section>
+      <div class="yard-trailer-panels">
+      <section class="panel active-trailers-panel" aria-labelledby="activeTrailersTitle"><div class="active-users-heading"><h2 id="activeTrailersTitle">Active<br>Trailers</h2><span class="active-count">27</span></div><ul class="active-trailers-list"><li>GPS5150</li><li>H08819</li><li>H15257</li><li>H15643</li><li>H15649</li><li>H15761</li><li>H15817</li><li>H15819</li><li>U85250</li><li>U98219</li><li>W00514</li><li>W02111</li><li>W04979</li><li>W10657</li><li>W23496</li><li>W23867</li><li>W24822</li><li>W25727</li><li>W83691</li><li>W84716</li><li>W84935</li><li>W85767</li><li>W86005</li><li>W87588</li><li>W92475</li><li>W99595</li><li>Y10505</li></ul></section>
+
+      <section class="panel active-trailers-panel storage-trailers-panel" aria-labelledby="storageTrailersTitle"><div class="active-users-heading"><h2 id="storageTrailersTitle">Storage Trailers</h2><span class="active-count">14</span></div><ul class="active-trailers-list"><li><span>318420</span><small class="active-trailer-location"><span>Allen</span><span>Storage</span></small></li><li><span>H15645</span><small class="active-trailer-location"><span>Allen</span><span>Storage</span></small></li><li><span>H15827</span><small class="active-trailer-location"><span>Allen</span><span>Storage</span></small></li><li><span>U90770</span><small class="active-trailer-location"><span>SV</span><span>Storage</span></small></li><li><span>U92344</span><small class="active-trailer-location"><span>Allen</span><span>Storage</span></small></li><li><span>U94421</span><small class="active-trailer-location"><span>SV</span><span>Storage</span></small></li><li><span>U95524</span><small class="active-trailer-location"><span>SV</span><span>Storage</span></small></li><li><span>W03511</span><small class="active-trailer-location"><span>Allen</span><span>Storage</span></small></li><li>W43897</li><li><span>W45858</span><small class="active-trailer-location"><span>Allen</span><span>Storage</span></small></li><li>W48970</li><li><span>Y10496</span><small class="active-trailer-location"><span>Allen</span><span>Storage</span></small></li><li><span>Y10509</span><small class="active-trailer-location"><span>Allen</span><span>Storage</span></small></li><li><span>Y10512</span><small class="active-trailer-location"><span>Allen</span><span>Storage</span></small></li></ul></section>
+      <section class="panel active-trailers-panel downed-trailers-panel" aria-labelledby="downedTrailersTitle"><div class="active-users-heading"><h2 id="downedTrailersTitle">Downed Trailers</h2><span class="active-count">0</span></div><ul class="active-trailers-list"></ul></section>
+      </div>
     </div>
 
     
