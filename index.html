@@ -396,9 +396,8 @@ body{height:100dvh;overflow:hidden}
 <style>
 #boardScreen .yard-page-content{max-width:none;padding-inline:10px}
 .site-map{display:grid;grid-template-columns:230px minmax(64px,1fr) minmax(0,max-content);grid-template-rows:auto auto 1fr;align-items:start;margin-bottom:10px}
-.site-west{grid-column:1/3;grid-row:1/4;min-width:0;margin-right:12px}
 .site-east{display:contents}
-.site-building-300{position:relative;display:grid;grid-template-columns:62px minmax(0,1fr);gap:10px;width:min(100%,230px)}
+.site-building-300{grid-column:1;grid-row:1/4;align-self:stretch;margin-bottom:0;position:relative;display:grid;grid-template-columns:62px minmax(0,1fr);gap:10px;width:min(100%,230px)}
 .site-building-300 .building-body{margin:0;writing-mode:vertical-rl;transform:rotate(180deg)}
 #b300{flex-direction:column;gap:11px}
 #b300 .dock-cell{flex:0 0 auto}
@@ -407,26 +406,25 @@ body{height:100dvh;overflow:hidden}
 #b300 .dock-trailer-target{height:auto;min-height:11px}
 .site-east>.dock-board-panel{min-width:0;justify-self:stretch}
 .site-building-100{grid-column:3;grid-row:1}
-.site-building-200{grid-column:3;grid-row:3;margin-bottom:0}
+.site-building-200{grid-column:3;grid-row:3;align-self:stretch;margin-bottom:0}
 .site-east .dock-scroll{overflow:visible}
 .site-east .dock-row{width:auto;min-width:0;flex-wrap:wrap}
 .site-east .yard-label{grid-column:3;grid-row:2;margin-inline:0}
 .site-road,.site-dock-road{display:block;color:var(--border);pointer-events:none}
 .site-road{grid-column:2;grid-row:2;width:calc(100% + 8px);height:92px;margin:-12px 0 0 -8px}
 .site-dock-road{position:absolute;inset:0;width:100%;height:100%}
-.site-west>.dock-history-panel{display:flex;flex-direction:column;height:300px;min-width:0;margin-bottom:0}
 @media(max-width:760px){
  .site-map{grid-template-columns:minmax(0,1fr);grid-template-rows:auto;gap:12px}
- .site-west{display:contents}
- .site-building-300{grid-row:1;margin-bottom:0}
- .site-building-100,.site-east .yard-label,.site-building-200,.site-west>.dock-history-panel{grid-column:1;grid-row:auto}
- .site-west>.dock-history-panel{grid-row:5}
+ .site-building-300{grid-row:1}
+ .site-building-100,.site-east .yard-label,.site-building-200{grid-column:1;grid-row:auto}
  .site-road,.site-dock-road,.yard-road-entry{display:none}
 }
-.site-map .dock-history-panel .activity-title-row,.site-map .dock-history-panel .activity-search-wrap{width:100%;min-width:0}
-.site-map .dock-history-panel .activity-search{flex:1;min-width:0}
-.site-map .dock-history-panel .activity-list{flex:1;min-height:0;max-height:none}
-.yard-workspace{display:grid;grid-template-columns:478px 290px minmax(0,1fr);align-items:stretch;gap:12px}
+.yard-workspace .dock-history-panel .activity-title-row,.yard-workspace .dock-history-panel .activity-search-wrap{width:100%;min-width:0}
+.yard-workspace .dock-history-panel .activity-search{flex:1;min-width:0}
+.yard-workspace .dock-history-panel .activity-list{flex:1;min-height:0;max-height:none}
+.yard-workspace{display:grid;grid-template-columns:478px 290px repeat(2,minmax(0,1fr));align-items:stretch;gap:12px}
+.yard-workspace>.chat-panel,.yard-workspace>.dock-history-panel{height:240px}
+.yard-workspace>.dock-history-panel{display:flex;flex-direction:column}
 .yard-workspace>.panel,.yard-trailer-panels>.panel{min-width:0;margin-bottom:0}
 .yard-trailer-panels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;min-width:0}
 .yard-trailer-panels:not(:has(>.panel:not([data-dock-denied="true"]))){display:none}
@@ -443,13 +441,18 @@ body{height:100dvh;overflow:hidden}
 .chat-panel .active-user{padding:4px 7px;max-width:100%}
 .chat-panel .active-empty{padding:3px 0}
 .chat-content{display:flex;flex:1;min-height:0;flex-direction:column}
-.yard-workspace .chat-list{max-height:none}
+.yard-workspace .chat-list{min-height:0;max-height:none}
+.yard-workspace .chat-empty{min-height:100%}
 .yard-workspace .chat-form{grid-template-columns:30px minmax(0,1fr) auto;gap:4px}
 .yard-workspace .chat-emoji-toggle{width:30px;min-width:30px}
 .yard-workspace .chat-form .primary{padding-inline:7px}
-@media(max-width:1000px){
+@media(max-width:1400px){
  .yard-workspace{grid-template-columns:repeat(2,minmax(0,1fr))}
- .yard-trailer-panels{grid-column:1/-1;width:min(100%,478px)}
+ .yard-trailer-panels{width:min(100%,478px)}
+}
+@media(max-width:1000px){
+ .yard-trailer-panels{grid-column:1/-1}
+ .yard-workspace>.trailer-history-panel{grid-column:1/-1}
 }
 @media(max-width:560px){
  .yard-workspace{grid-template-columns:minmax(0,1fr)}
@@ -499,29 +502,13 @@ body{height:100dvh;overflow:hidden}
     <div class="board-grid">
       <div class="board-main">
     <div class="site-map">
-      <div class="site-west">
-        <section class="panel dock-board-panel site-building-300" aria-label="Building 300, west-side docks">
-          <svg class="site-dock-road" viewBox="0 0 230 100" preserveAspectRatio="none" aria-hidden="true">
-            <path d="M7 2V98H223V2" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
-          </svg>
-          <div id="b300" class="dock-row"></div>
-          <div class="building-body">BUILDING 300</div>
-        </section>
-        <section class="panel dock-history-panel">
-          <div class="section-heading activity-heading">
-            <div class="activity-title-row">
-              <h2>Recent Activity</h2>
-              <div class="activity-search-wrap">
-                <input id="activitySearch" class="activity-search" type="search" placeholder="Search activity…" autocomplete="off" aria-label="Search recent activity">
-                <span id="activitySearchCount" class="activity-search-count"></span>
-              </div>
-            </div>
-            <p id="historyRangeNote" hidden></p>
-          </div>
-          <div id="historyList" class="activity-list"></div>
-        </section>
-
-      </div>
+      <section class="panel dock-board-panel site-building-300" aria-label="Building 300, west-side docks">
+        <svg class="site-dock-road" viewBox="0 0 230 100" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M7 2V98H223V2" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+        </svg>
+        <div id="b300" class="dock-row"></div>
+        <div class="building-body">BUILDING 300</div>
+      </section>
       <svg class="site-road" viewBox="0 0 100 120" preserveAspectRatio="none" aria-hidden="true">
         <path d="M0 60H100 M45 8V112" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
       </svg>
@@ -582,6 +569,19 @@ body{height:100dvh;overflow:hidden}
           <button id="chatSend" class="primary" type="submit">Send</button>
         </form>
         </div>
+      </section>
+      <section class="panel dock-history-panel">
+        <div class="section-heading activity-heading">
+          <div class="activity-title-row">
+            <h2>Recent Activity</h2>
+            <div class="activity-search-wrap">
+              <input id="activitySearch" class="activity-search" type="search" placeholder="Search activity…" autocomplete="off" aria-label="Search recent activity">
+              <span id="activitySearchCount" class="activity-search-count"></span>
+            </div>
+          </div>
+          <p id="historyRangeNote" hidden></p>
+        </div>
+        <div id="historyList" class="activity-list"></div>
       </section>
     </div>
 
