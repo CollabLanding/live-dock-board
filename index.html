@@ -395,7 +395,7 @@ body{height:100dvh;overflow:hidden}
 <style>.trailer-assignment-dot.downed,.trailer-assignment-dot.downed.assigned{background:#ef4444}</style>
 <style>
 #boardScreen .yard-page-content{max-width:none;padding-inline:10px}
-.site-map{display:grid;grid-template-columns:230px minmax(92px,1fr) minmax(0,max-content);grid-template-rows:auto auto 1fr;align-items:start;margin-bottom:10px}
+.site-map{display:grid;grid-template-columns:230px minmax(112px,1fr) minmax(0,max-content);grid-template-rows:auto auto 1fr;align-items:start;margin-bottom:10px}
 .site-east{display:contents}
 .site-building-300{grid-column:1;grid-row:1/4;align-self:stretch;margin-bottom:0;position:relative;display:grid;grid-template-columns:62px minmax(0,1fr);gap:10px;width:min(100%,230px)}
 .site-building-300 .building-body{margin:0;writing-mode:vertical-rl;transform:rotate(180deg)}
@@ -410,7 +410,9 @@ body{height:100dvh;overflow:hidden}
 .site-east .dock-scroll{overflow:visible}
 .site-east .dock-row{width:auto;min-width:0;flex-wrap:wrap}
 .site-east .yard-label{grid-column:3;grid-row:2;margin-inline:0}
-.site-road,.site-dock-road{display:block;color:var(--border);pointer-events:none}
+.site-map .yard-label strong{font-size:18px}
+.site-street,.site-road,.site-dock-road{display:block;color:var(--border);pointer-events:none}
+.site-street{grid-column:2;grid-row:1/4;align-self:stretch;width:6px;margin-left:14px;background:currentColor}
 .site-road{position:relative;grid-column:2;grid-row:2;align-self:stretch}
 .site-road::before,.site-road::after{content:"";position:absolute;background:currentColor}
 .site-road::before{top:31px;left:4px;right:0;height:6px}
@@ -424,7 +426,7 @@ body{height:100dvh;overflow:hidden}
  .site-map{grid-template-columns:minmax(0,1fr);grid-template-rows:auto;gap:12px}
  .site-building-300{grid-row:1}
  .site-building-100,.site-east .yard-label,.site-building-200{grid-column:1;grid-row:auto}
- .site-road,.site-dock-road,.site-side-parking,.yard-road-entry{display:none}
+ .site-street,.site-road,.site-dock-road,.site-side-parking,.yard-road-entry{display:none}
 }
 .yard-workspace .dock-history-panel .activity-title-row,.yard-workspace .dock-history-panel .activity-search-wrap{width:100%;min-width:0}
 .yard-workspace .dock-history-panel .activity-search{flex:1;min-width:0}
@@ -512,6 +514,7 @@ body{height:100dvh;overflow:hidden}
         <div id="b300" class="dock-row"></div>
         <div class="building-body">BUILDING 300</div>
       </section>
+      <div class="site-street" aria-hidden="true"></div>
       <div class="site-road" aria-hidden="true"></div>
       <div class="yard-label site-side-parking site-parking-100" role="img" aria-label="Parking beside Building 100">
         <svg class="yard-outline" viewBox="0 0 120 1000" preserveAspectRatio="none" aria-hidden="true" focusable="false">
