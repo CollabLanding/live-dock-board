@@ -407,7 +407,8 @@ body{height:100dvh;overflow:hidden}
 .site-west .building-body{flex:1;min-width:0;margin:0;padding:4px;text-align:center;font-size:clamp(10px,1.1vw,16px)}
 .site-east{display:grid;grid-template-rows:minmax(0,1fr) 30%;min-width:0}
 .site-east .dock-board-panel{display:grid;grid-template-rows:minmax(0,1fr) auto;min-width:0;margin:0}
-.site-east .yard-label{height:auto;margin:0 4px 0 0}
+.site-east .yard-label{height:auto;margin:0}
+.site-map>.site-building-200{grid-column:3;min-width:0}
 .planters-label{position:absolute;left:42%;top:42%;transform:translateX(-50%);writing-mode:vertical-rl;padding:4px 2px;background:var(--bg);color:var(--muted);font-size:11px;font-weight:800;white-space:nowrap}
 #b300{flex-direction:column;justify-content:flex-end;min-width:0;width:74px;max-width:52%;gap:3px}
 #b300 .dock-cell{width:100%;min-width:0;flex:0 0 auto}
@@ -493,13 +494,13 @@ body{height:100dvh;overflow:hidden}
     </div>
 
       </div>
-    </div>
 
-    <section class="panel dock-board-panel">
-      <div class="dock-scroll"><div id="b200Parking" class="dock-row twenty-four"></div></div>
-      <div class="building-body">BUILDING 200</div>
-      <div class="dock-scroll"><div id="b200Opposite" class="dock-row thirty"></div></div>
-    </section>
+      <section class="panel dock-board-panel site-building-200">
+        <div class="dock-scroll"><div id="b200Parking" class="dock-row twenty-four"></div></div>
+        <div class="building-body">BUILDING 200</div>
+        <div class="dock-scroll"><div id="b200Opposite" class="dock-row thirty"></div></div>
+      </section>
+    </div>
 
     <section id="summaryCards" class="summary-grid"></section>
 
