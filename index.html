@@ -395,27 +395,33 @@ body{height:100dvh;overflow:hidden}
 <style>.trailer-assignment-dot.downed,.trailer-assignment-dot.downed.assigned{background:#ef4444}</style>
 <style>
 #boardScreen .yard-page-content{max-width:none;padding-inline:10px}
-.site-map{display:grid;grid-template-columns:230px minmax(0,1fr);gap:12px;align-items:start;margin-bottom:10px}
-.site-west,.site-east{min-width:0}
-.site-building-300{display:grid;grid-template-columns:62px minmax(0,1fr);gap:10px}
+.site-map{display:grid;grid-template-columns:230px minmax(64px,1fr) minmax(0,max-content);grid-template-rows:auto auto 1fr;align-items:start;margin-bottom:10px}
+.site-west{grid-column:1/3;grid-row:1/4;min-width:0;margin-right:12px}
+.site-east{display:contents}
+.site-building-300{position:relative;display:grid;grid-template-columns:62px minmax(0,1fr);gap:10px;width:min(100%,230px)}
 .site-building-300 .building-body{margin:0;writing-mode:vertical-rl;transform:rotate(180deg)}
 #b300{flex-direction:column;gap:11px}
 #b300 .dock-cell{flex:0 0 auto}
 #b300 .dock-static-note{height:auto;min-height:0}
 #b300 .dock-static-note:empty{display:none}
 #b300 .dock-trailer-target{height:auto;min-height:11px}
-.site-east{display:flex;flex-direction:column;align-items:flex-end}
-.site-east>.dock-board-panel{width:max-content;max-width:100%;min-width:0}
+.site-east>.dock-board-panel{min-width:0;justify-self:stretch}
+.site-building-100{grid-column:3;grid-row:1}
+.site-building-200{grid-column:3;grid-row:3;margin-bottom:0}
 .site-east .dock-scroll{overflow:visible}
 .site-east .dock-row{width:auto;min-width:0;flex-wrap:wrap}
-.site-east .yard-label{width:min(100%,620px);margin-inline:0}
-.site-east>.site-building-200{margin-bottom:0}
+.site-east .yard-label{grid-column:3;grid-row:2;margin-inline:0}
+.site-road,.site-dock-road{display:block;color:var(--border);pointer-events:none}
+.site-road{grid-column:2;grid-row:2;width:calc(100% + 8px);height:92px;margin:-12px 0 0 -8px}
+.site-dock-road{position:absolute;inset:0;width:100%;height:100%}
 .site-west>.dock-history-panel{display:flex;flex-direction:column;height:300px;min-width:0;margin-bottom:0}
 @media(max-width:760px){
- .site-map{grid-template-columns:minmax(0,1fr)}
+ .site-map{grid-template-columns:minmax(0,1fr);grid-template-rows:auto;gap:12px}
  .site-west{display:contents}
- .site-building-300{width:min(100%,230px);margin-bottom:0}
- .site-west>.dock-history-panel{grid-row:3}
+ .site-building-300{grid-row:1;margin-bottom:0}
+ .site-building-100,.site-east .yard-label,.site-building-200,.site-west>.dock-history-panel{grid-column:1;grid-row:auto}
+ .site-west>.dock-history-panel{grid-row:5}
+ .site-road,.site-dock-road,.yard-road-entry{display:none}
 }
 .site-map .dock-history-panel .activity-title-row,.site-map .dock-history-panel .activity-search-wrap{width:100%;min-width:0}
 .site-map .dock-history-panel .activity-search{flex:1;min-width:0}
@@ -495,6 +501,9 @@ body{height:100dvh;overflow:hidden}
     <div class="site-map">
       <div class="site-west">
         <section class="panel dock-board-panel site-building-300" aria-label="Building 300, west-side docks">
+          <svg class="site-dock-road" viewBox="0 0 230 100" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M7 2V98H223V2" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+          </svg>
           <div id="b300" class="dock-row"></div>
           <div class="building-body">BUILDING 300</div>
         </section>
@@ -513,8 +522,11 @@ body{height:100dvh;overflow:hidden}
         </section>
 
       </div>
+      <svg class="site-road" viewBox="0 0 100 120" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0 60H100 M45 8V112" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+      </svg>
       <div class="site-east">
-        <section class="panel dock-board-panel">
+        <section class="panel dock-board-panel site-building-100">
           <div class="building-body">BUILDING 100</div>
           <div class="dock-scroll"><div id="b100" class="dock-row thirty"></div></div>
         </section>
@@ -522,6 +534,7 @@ body{height:100dvh;overflow:hidden}
         <div class="yard-label">
           <svg class="yard-outline" viewBox="0 0 1000 120" preserveAspectRatio="none" aria-hidden="true" focusable="false">
             <g fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke">
+              <path class="yard-road-entry" d="M0 60H28"/>
               <path d="M28 60L64 22H920L958 60L920 100H64Z"/>
             </g>
           </svg>
