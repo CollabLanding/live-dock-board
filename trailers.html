@@ -167,12 +167,47 @@ body{height:100dvh;overflow:hidden}
 const sb=window.supabase.createClient("https://wcbmyrtpmrwstbmkeqjt.supabase.co","sb_publishable_9N-bP0PF2xxO2XNFKy-rhQ_5e8cT3tN",{auth:{persistSession:false,autoRefreshToken:true,detectSessionInUrl:false}});
 window.YardAccountAuth=sb.auth;
 const $=id=>document.getElementById(id),esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const selectedTrailer=(new URLSearchParams(location.search).get("trailer")||"").trim().toUpperCase();
+let canViewTrailers=false;
 const REMEMBER="live-trailer-board-remembered-session-v1",TAB="live-trailer-board-tab-session-v1";let user=null,admin=false,trailers=[],docks=[],editing=null,channel=null,reloadTimer=null,loadingVersion=0,saving=false;
 function remember(session){if(!session)return;const snap={access_token:session.access_token,refresh_token:session.refresh_token};try{const storage=localStorage.getItem(REMEMBER)?localStorage:sessionStorage,key=storage===localStorage?REMEMBER:TAB;storage.setItem(key,JSON.stringify(snap))}catch{}}
 const tableSort=window.createTableSort($("trailerRows").closest("table"),(t,key)=>{if(key==="dock"){const d=docks.find(d=>d.trailer_number===t.number);return d?[d.building,dockPosition(d.building,d.dock_number)]:null}return t[key]},()=>render(),"number");
-function render(){const term=$("search").value.trim().toLowerCase(),filtered=trailers.filter(t=>[t.number,t.category,t.is_downed?"Downed":"Available",t.location_label,t.notes].join(" ").toLowerCase().includes(term));$("counts").textContent=trailers.length+" trailers · "+trailers.filter(t=>t.category==="Active"&&!t.is_downed).length+" active · "+trailers.filter(t=>t.category==="Storage"&&!t.is_downed).length+" storage · "+trailers.filter(t=>t.is_downed).length+" downed";$("trailerRows").innerHTML=filtered.length?tableSort.sort(filtered).map(t=>{const d=docks.find(d=>d.trailer_number===t.number);return '<tr><td class="number">'+esc(t.number)+'</td><td>'+esc(t.category)+'</td><td>'+(t.is_downed?'⚠ Downed':'Available')+'</td><td>'+esc(t.location_label)+'</td><td class="dock"><i class="status-dot'+(d?' assigned':'')+'"></i>'+(d?'Building '+d.building+' · Dock '+dockNumber(d.dock_number,d.building):'Unassigned')+'</td><td class="notes">'+esc(t.notes)+'</td><td><div class="actions"><button data-edit="'+t.id+'" type="button">Edit</button><button data-remove="'+t.id+'" class="danger" type="button">Remove</button></div></td></tr>'}).join(""):'<tr><td colspan="7" class="muted">No trailers found.</td></tr>'}
-async function access(){const r=await sb.rpc("get_dock_access");if(r.error)throw r.error;$("userLabel").dataset.accountRole=r.data?.role||"";$("dockRoleLabel").textContent=r.data?.role||"";admin=["Owner","Admin"].includes(r.data?.role);$("trailerPanel").hidden=!admin;if(!admin){$("editor").close();$("pageMessage").textContent="Admins can manage trailers. Return to the Live Trailer Board.";if(channel){await sb.removeChannel(channel);channel=null}}return admin}
-async function load(){if(!admin)return;const version=++loadingVersion;const [t,d]=await Promise.all([sb.from("trailers").select("*").order("number"),sb.from("docks").select("building,dock_number,trailer_number")]);if(version!==loadingVersion)return;if(t.error||d.error)throw t.error||d.error;trailers=t.data||[];docks=d.data||[];render();$("pageMessage").textContent=""}
+function render(){const term=$("search").value.trim().toLowerCase(),filtered=trailers.filter(t=>[t.number,t.category,t.is_downed?"Downed":"Available",t.location_label,t.notes].join(" ").toLowerCase().includes(term));$("counts").textContent=trailers.length+" trailers · "+trailers.filter(t=>t.category==="Active"&&!t.is_downed).length+" active · "+trailers.filter(t=>t.category==="Storage"&&!t.is_downed).length+" storage · "+trailers.filter(t=>t.is_downed).length+" downed";$("trailerRows").innerHTML=filtered.length?tableSort.sort(filtered).map(t=>{const d=docks.find(d=>d.trailer_number===t.number);return '<tr><td class="number">'+esc(t.number)+'</td><td>'+esc(t.category)+'</td><td>'+(t.is_downed?'⚠ Downed':'Available')+'</td><td>'+esc(t.location_label)+'</td><td class="dock"><i class="status-dot'+(d?' assigned':'')+'"></i>'+(d?'Building '+d.building+' · Dock '+dockNumber(d.dock_number,d.building):'Unassigned')+'</td><td class="notes">'+esc(t.notes)+'</td><td>'+ (admin?'<div class="actions"><button data-edit="'+t.id+'" type="button">Edit</button><button data-remove="'+t.id+'" class="danger" type="button">Remove</button></div>':'')+'</td></tr>'}).join(""):'<tr><td colspan="7" class="muted">No trailers found.</td></tr>'}
+async function access(){
+  const r=await sb.rpc("get_dock_access");
+  if(r.error)throw r.error;
+  $("userLabel").dataset.accountRole=r.data?.role||"";
+  $("dockRoleLabel").textContent=r.data?.role||"";
+  admin=["Owner","Admin"].includes(r.data?.role);
+  canViewTrailers=admin||Boolean(selectedTrailer&&r.data?.permissions?.view_board);
+  $("trailerPanel").hidden=!canViewTrailers;
+  $("addTrailer").hidden=!admin||Boolean(selectedTrailer);
+  $("search").hidden=Boolean(selectedTrailer);
+  if(!canViewTrailers){
+    $("editor").close();
+    $("pageMessage").textContent="Trailer access is unavailable for this account.";
+    if(channel){await sb.removeChannel(channel);channel=null}
+  }
+  return canViewTrailers;
+}
+async function load(){
+  if(!canViewTrailers)return;
+  const version=++loadingVersion;
+  let trailerQuery=sb.from("trailers").select("*").order("number");
+  let dockQuery=sb.from("docks").select("building,dock_number,trailer_number");
+  if(selectedTrailer){
+    trailerQuery=trailerQuery.eq("number",selectedTrailer);
+    dockQuery=dockQuery.eq("trailer_number",selectedTrailer);
+  }
+  const [t,d]=await Promise.all([trailerQuery,dockQuery]);
+  if(version!==loadingVersion||!canViewTrailers)return;
+  if(t.error||d.error)throw t.error||d.error;
+  trailers=t.data||[];
+  docks=d.data||[];
+  render();
+  if(selectedTrailer)$("counts").textContent="Trailer "+selectedTrailer;
+  $("pageMessage").textContent=selectedTrailer&&!trailers.length?"This trailer could not be found.":"";
+}
 function queueLoad(){clearTimeout(reloadTimer);reloadTimer=setTimeout(()=>load().catch(e=>$("pageMessage").textContent=e.message),120)}
 async function initialize(u){user=u;$("userLabel").dataset.accountEmail=u.email||"";$("userLabel").textContent=(u.email||"").split("@")[0];$("signOut").hidden=false;$("loginPanel").hidden=true;if(!await access())return;await load();window.DockVoice?.connect(sb,u.id);if(channel)await sb.removeChannel(channel);channel=sb.channel("trailer-management-live").on("postgres_changes",{event:"*",schema:"public",table:"trailers"},queueLoad).on("postgres_changes",{event:"*",schema:"public",table:"docks"},queueLoad).subscribe(status=>{const badge=$("connectionBadge");badge.textContent=status==="SUBSCRIBED"?"Live":status==="CHANNEL_ERROR"||status==="TIMED_OUT"?"Connection issue":"";badge.className="connection-badge "+(status==="SUBSCRIBED"?"live":status==="CHANNEL_ERROR"||status==="TIMED_OUT"?"offline":"")})}
 function edit(t=null){if(!admin)return;editing=t;$("editorTitle").textContent=t?"Edit Trailer":"Add Trailer";$("number").value=t?.number||"";$("category").value=t?.is_downed?"Downed":t?.category||"Active";$("locationLabel").value=t?.location_label||"";$("notes").value=t?.notes||"";$("editorMessage").textContent="";$("editor").showModal();$("number").focus()}
@@ -182,7 +217,7 @@ $("trailerRows").onclick=async e=>{const editButton=e.target.closest("[data-edit
 $("loginForm").onsubmit=async e=>{e.preventDefault();$("loginMessage").textContent="Signing in…";try{const r=await sb.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(r.error)throw r.error;remember(r.data.session);await initialize(r.data.user)}catch(err){$("loginMessage").textContent=err.message}};
 $("signOut").onclick=async()=>{await sb.auth.signOut();try{localStorage.removeItem(REMEMBER);sessionStorage.removeItem(TAB)}catch{}location.href="index.html?v=20261030-downed-group-final"};
 $("themeToggle").onclick=()=>{const theme=document.documentElement.dataset.theme==="dark"?"light":"dark";document.documentElement.dataset.theme=theme;try{localStorage.setItem("live-trailer-board-theme-v1",theme)}catch{}};
-sb.auth.onAuthStateChange((event,session)=>{if(session)remember(session);if(event==="SIGNED_OUT"){window.DockVoice?.disconnect();admin=false;user=null;$("trailerPanel").hidden=true;$("editor").close();$("loginPanel").hidden=false;$("pageMessage").textContent="Sign in to manage trailers."}});
+sb.auth.onAuthStateChange((event,session)=>{if(session)remember(session);if(event==="SIGNED_OUT"){window.DockVoice?.disconnect();admin=false;canViewTrailers=false;user=null;$("trailerPanel").hidden=true;$("editor").close();$("loginPanel").hidden=false;$("pageMessage").textContent="Sign in to manage trailers."}});
 setInterval(()=>{if(user&&!document.hidden)access().catch(e=>$("pageMessage").textContent=e.message)},30000);
 (async()=>{try{let saved=null;try{saved=JSON.parse(localStorage.getItem(REMEMBER)||sessionStorage.getItem(TAB)||"null")}catch{}if(saved){const r=await sb.auth.setSession(saved);if(r.error)throw r.error;if(r.data.session?.user){remember(r.data.session);await initialize(r.data.session.user);return}}$("loginPanel").hidden=false;$("pageMessage").textContent="Sign in to manage trailers."}catch(err){$("loginPanel").hidden=false;$("pageMessage").textContent=err.message}})();
 </script></body></html>
