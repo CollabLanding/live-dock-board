@@ -204,7 +204,7 @@ async function loadTrailerHistory(){
   historyMore.disabled=true;
   historyMessage.textContent="Loading history…";
   try{
-    const {data,error}=await sb.from("trailer_change_history")
+    const {data,error}=await sb.from("trailer_history_records")
       .select("id,changed_at,previous_status,new_status,previous_notes,new_notes")
       .eq("trailer_id",historyTrailer.id).gt("id",historyCursor)
       .order("id").limit(historyPageSize+1);
@@ -221,11 +221,10 @@ async function loadTrailerHistory(){
         line.textContent=text;
         entry.append(line);
       };
-      if(change.new_status!==null)addLine("Status: "+change.previous_status+" → "+change.new_status);
-      if(change.new_notes!==null){
-        addLine("Previous note: "+(change.previous_notes||"—"));
-        addLine("Updated note: "+(change.new_notes||"—"));
-      }
+      addLine("Previous note: "+(change.previous_notes||"N/A"));
+      addLine("Updated note: "+(change.new_notes||"N/A"));
+      addLine("Previous status: "+(change.previous_status||"N/A"));
+      addLine("Updated status: "+(change.new_status||"N/A"));
       historyEntries.append(entry);
     }
     historyCursor=page.at(-1)?.id??historyCursor;
