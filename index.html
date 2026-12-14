@@ -208,6 +208,7 @@
     .hidden-dock-cell .dock-trailer-number{display:none}
     .active-trailers-list li{display:flex;align-items:center;gap:5px}
     .active-trailers-list li[draggable="true"]{cursor:grab}
+    .active-trailer-number{color:inherit;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
     .active-trailers-list li.trailer-selected{outline:1px solid var(--accent)}
     .active-trailer-number{flex:1;min-width:0}
 
@@ -1737,13 +1738,18 @@ body{height:100dvh;overflow:hidden}
         const first=item.firstElementChild;
         const number=(first&&first.tagName==="SPAN"?first.textContent:item.firstChild.textContent).trim();
         item.dataset.trailerNumber=number;
-        if(!first){const label=document.createElement("span");label.textContent=number;item.textContent="";item.appendChild(label)}
-        item.firstElementChild.classList.add("active-trailer-number");
+        const link=document.createElement("a");
+        link.className="active-trailer-number";
+        link.href="trailers.html?"+new URLSearchParams({trailer:number});
+        link.draggable=false;
+        link.textContent=number;
+        if(first)first.replaceWith(link);
+        else item.replaceChildren(link);
         const dot=document.createElement("i");dot.className="trailer-assignment-dot";dot.setAttribute("aria-hidden","true");item.prepend(dot);
         item.tabIndex=0;
         const select=()=>{if(!access.can("update_status"))return;selectedTrailerNumber=selectedTrailerNumber===number?null:number;renderTrailerLists()};
-        item.addEventListener("click",select);
-        item.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();select()}});
+        item.addEventListener("click",event=>{if(!link.contains(event.target))select()});
+        item.addEventListener("keydown",e=>{if(e.target===item&&(e.key==="Enter"||e.key===" ")){e.preventDefault();select()}});
         item.addEventListener("dragstart",e=>{
           if(!access.can("update_status")){e.preventDefault();return}
           selectedTrailerNumber=number;
