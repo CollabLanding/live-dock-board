@@ -16,6 +16,10 @@ html[data-theme="dark"] .yard-nav-primary a[aria-current="page"]{color:#fff}
 @media(max-width:560px){.yard-nav-primary a{font-size:22px}.yard-nav-primary{gap:16px}}
 
     *{overflow-wrap:normal!important;word-break:normal!important;hyphens:none!important}
+#trailerHistory{width:min(640px,calc(100% - 32px));max-height:85vh;overflow:auto}
+#trailerHistoryEntries{padding-left:24px}
+#trailerHistoryEntries li{padding:8px 0;border-bottom:1px solid var(--line)}
+#trailerHistoryEntries p{margin:4px 0;white-space:pre-wrap;overflow-wrap:anywhere}
 </style><script src="word-fit.js?v=20261026-stable-nav" defer></script>
 <script src="popup-dismiss.js?v=20261016" defer></script>
 <script src="site-language.js?v=20261014" defer></script><script src="yard-account.js?v=20261026-static-header" defer></script>
@@ -158,6 +162,12 @@ body{height:100dvh;overflow:hidden}
 <section id="loginPanel" class="panel login" hidden><h2>Sign in</h2><form id="loginForm" class="form-grid"><label>Email<input id="email" type="email" autocomplete="username" required></label><label>Password<input id="password" type="password" autocomplete="current-password" required></label><button class="primary">Sign in</button><p id="loginMessage" role="status"></p></form></section>
 <p id="pageMessage" class="notice" role="status"></p>
 <section id="trailerPanel" class="panel" hidden><div class="toolbar"><input id="search" type="search" placeholder="Search trailers or notes…" aria-label="Search trailers"><span id="counts" class="counts"></span><button id="refresh" type="button">Refresh</button><button id="addTrailer" class="primary" type="button">Add Trailer</button></div><div class="scroll"><table><thead><tr><th data-sort="number">Trailer Number</th><th data-sort="category">Group</th><th data-sort="is_downed">Status</th><th data-sort="location_label">Storage Label</th><th data-sort="dock">Dock</th><th data-sort="notes">Notes</th><th>Actions</th></tr></thead><tbody id="trailerRows"></tbody></table></div></section>
+<dialog id="trailerHistory" aria-labelledby="trailerHistoryTitle">
+  <div class="dialog-heading"><h2 id="trailerHistoryTitle">Trailer History</h2><form method="dialog"><button aria-label="Close trailer history">×</button></form></div>
+  <p id="trailerHistoryMessage" role="status"></p>
+  <ol id="trailerHistoryEntries"></ol>
+  <button id="trailerHistoryMore" type="button" hidden>Load more</button>
+</dialog>
 <dialog id="editor"><div class="dialog-heading"><h2 id="editorTitle">Add Trailer</h2><button id="closeEditor" type="button" aria-label="Close">×</button></div><form id="trailerForm"><div class="form-grid"><div class="row"><label>Trailer Number<input id="number" required maxlength="30" pattern="[A-Za-z0-9-]+" autocomplete="off"></label><label>Group<select id="category"><option>Active</option><option>Storage</option><option>Downed</option></select></label></div><label>Storage Label<input id="locationLabel" maxlength="80" placeholder="e.g. Allen Storage"></label><label>Notes<textarea id="notes" maxlength="5000" placeholder="Add trailer notes…"></textarea></label></div><p id="editorMessage" class="notice" role="status"></p><div class="form-actions"><button id="cancelEditor" type="button">Cancel</button><button id="saveTrailer" class="primary">Save Trailer</button></div></form></dialog>
     </div>
 </div></main><script src="table-sort.js?v=20261013"></script>
@@ -172,7 +182,68 @@ let canViewTrailers=false;
 const REMEMBER="live-trailer-board-remembered-session-v1",TAB="live-trailer-board-tab-session-v1";let user=null,admin=false,trailers=[],docks=[],editing=null,channel=null,reloadTimer=null,loadingVersion=0,saving=false;
 function remember(session){if(!session)return;const snap={access_token:session.access_token,refresh_token:session.refresh_token};try{const storage=localStorage.getItem(REMEMBER)?localStorage:sessionStorage,key=storage===localStorage?REMEMBER:TAB;storage.setItem(key,JSON.stringify(snap))}catch{}}
 const tableSort=window.createTableSort($("trailerRows").closest("table"),(t,key)=>{if(key==="dock"){const d=docks.find(d=>d.trailer_number===t.number);return d?[d.building,dockPosition(d.building,d.dock_number)]:null}return t[key]},()=>render(),"number");
-function render(){const term=$("search").value.trim().toLowerCase(),filtered=trailers.filter(t=>[t.number,t.category,t.is_downed?"Downed":"Available",t.location_label,t.notes].join(" ").toLowerCase().includes(term));$("counts").textContent=trailers.length+" trailers · "+trailers.filter(t=>t.category==="Active"&&!t.is_downed).length+" active · "+trailers.filter(t=>t.category==="Storage"&&!t.is_downed).length+" storage · "+trailers.filter(t=>t.is_downed).length+" downed";$("trailerRows").innerHTML=filtered.length?tableSort.sort(filtered).map(t=>{const d=docks.find(d=>d.trailer_number===t.number);return '<tr><td class="number">'+esc(t.number)+'</td><td>'+esc(t.category)+'</td><td>'+(t.is_downed?'⚠ Downed':'Available')+'</td><td>'+esc(t.location_label)+'</td><td class="dock"><i class="status-dot'+(d?' assigned':'')+'"></i>'+(d?'Building '+d.building+' · Dock '+dockNumber(d.dock_number,d.building):'Unassigned')+'</td><td class="notes">'+esc(t.notes)+'</td><td>'+ (admin?'<div class="actions"><button data-edit="'+t.id+'" type="button">Edit</button><button data-remove="'+t.id+'" class="danger" type="button">Remove</button></div>':'')+'</td></tr>'}).join(""):'<tr><td colspan="7" class="muted">No trailers found.</td></tr>'}
+function render(){const term=$("search").value.trim().toLowerCase(),filtered=trailers.filter(t=>[t.number,t.category,t.is_downed?"Downed":"Available",t.location_label,t.notes].join(" ").toLowerCase().includes(term));$("counts").textContent=trailers.length+" trailers · "+trailers.filter(t=>t.category==="Active"&&!t.is_downed).length+" active · "+trailers.filter(t=>t.category==="Storage"&&!t.is_downed).length+" storage · "+trailers.filter(t=>t.is_downed).length+" downed";$("trailerRows").innerHTML=filtered.length?tableSort.sort(filtered).map(t=>{const d=docks.find(d=>d.trailer_number===t.number);return '<tr><td class="number">'+esc(t.number)+'</td><td>'+esc(t.category)+'</td><td>'+(t.is_downed?'⚠ Downed':'Available')+'</td><td>'+esc(t.location_label)+'</td><td class="dock"><i class="status-dot'+(d?' assigned':'')+'"></i>'+(d?'Building '+d.building+' · Dock '+dockNumber(d.dock_number,d.building):'Unassigned')+'</td><td class="notes">'+esc(t.notes)+'</td><td><div class="actions">'+(admin?'<button data-edit="'+t.id+'" type="button">Edit</button><button data-remove="'+t.id+'" class="danger" type="button">Remove</button>':'')+'<button data-history="'+t.id+'" type="button">History</button></div></td></tr>'}).join(""):'<tr><td colspan="7" class="muted">No trailers found.</td></tr>'}
+const historyDialog=$("trailerHistory");
+const historyEntries=$("trailerHistoryEntries"),historyMessage=$("trailerHistoryMessage"),historyMore=$("trailerHistoryMore");
+const historyDate=new Intl.DateTimeFormat(undefined,{dateStyle:"medium",timeStyle:"short",timeZone:"America/Chicago"});
+const historyPageSize=50;
+let historyTrailer=null,historyCursor=0,historyRequest=0;
+
+function openTrailerHistory(trailer){
+  historyTrailer=trailer;
+  historyCursor=0;
+  historyEntries.replaceChildren();
+  $("trailerHistoryTitle").textContent="Trailer "+trailer.number+" History";
+  historyMore.hidden=true;
+  historyDialog.showModal();
+  loadTrailerHistory();
+}
+
+async function loadTrailerHistory(){
+  const request=++historyRequest;
+  historyMore.disabled=true;
+  historyMessage.textContent="Loading history…";
+  try{
+    const {data,error}=await sb.from("trailer_change_history")
+      .select("id,changed_at,previous_status,new_status,previous_notes,new_notes")
+      .eq("trailer_id",historyTrailer.id).gt("id",historyCursor)
+      .order("id").limit(historyPageSize+1);
+    if(request!==historyRequest||!historyDialog.open)return;
+    if(error)throw error;
+    const page=data.slice(0,historyPageSize);
+    for(const change of page){
+      const entry=document.createElement("li"),time=document.createElement("time");
+      time.dateTime=change.changed_at;
+      time.textContent=historyDate.format(new Date(change.changed_at));
+      entry.append(time);
+      const addLine=text=>{
+        const line=document.createElement("p");
+        line.textContent=text;
+        entry.append(line);
+      };
+      if(change.new_status!==null)addLine("Status: "+change.previous_status+" → "+change.new_status);
+      if(change.new_notes!==null){
+        addLine("Previous note: "+(change.previous_notes||"—"));
+        addLine("Updated note: "+(change.new_notes||"—"));
+      }
+      historyEntries.append(entry);
+    }
+    historyCursor=page.at(-1)?.id??historyCursor;
+    historyMore.hidden=data.length<=historyPageSize;
+    historyMessage.textContent=historyCursor?"":"No status or note changes have been recorded.";
+  }catch(error){
+    if(request===historyRequest&&historyDialog.open){
+      historyMessage.textContent="Could not load trailer history: "+error.message;
+      historyMore.hidden=false;
+      historyMore.textContent="Retry";
+    }
+  }finally{
+    if(request===historyRequest)historyMore.disabled=false;
+  }
+}
+historyMore.onclick=()=>{historyMore.textContent="Load more";loadTrailerHistory()};
+historyDialog.addEventListener("close",()=>{historyRequest++;historyMore.textContent="Load more"});
+
 async function access(){
   const r=await sb.rpc("get_dock_access");
   if(r.error)throw r.error;
@@ -185,6 +256,7 @@ async function access(){
   $("search").hidden=Boolean(selectedTrailer);
   if(!canViewTrailers){
     $("editor").close();
+    historyDialog.close();
     $("pageMessage").textContent="Trailer access is unavailable for this account.";
     if(channel){await sb.removeChannel(channel);channel=null}
   }
@@ -213,11 +285,11 @@ async function initialize(u){user=u;$("userLabel").dataset.accountEmail=u.email|
 function edit(t=null){if(!admin)return;editing=t;$("editorTitle").textContent=t?"Edit Trailer":"Add Trailer";$("number").value=t?.number||"";$("category").value=t?.is_downed?"Downed":t?.category||"Active";$("locationLabel").value=t?.location_label||"";$("notes").value=t?.notes||"";$("editorMessage").textContent="";$("editor").showModal();$("number").focus()}
 $("addTrailer").onclick=()=>edit();$("closeEditor").onclick=$("cancelEditor").onclick=()=>{if(!saving)$("editor").close()};$("editor").addEventListener("cancel",e=>{if(saving)e.preventDefault()});$("search").oninput=render;$("refresh").onclick=()=>load().catch(e=>$("pageMessage").textContent=e.message);
 $("trailerForm").onsubmit=async e=>{e.preventDefault();if(!admin||saving)return;saving=true;$("saveTrailer").disabled=true;$("editorMessage").textContent="Saving…";try{const r=await sb.rpc("save_trailer_with_status",{p_id:editing?.id||null,p_number:$("number").value,p_category:$("category").value==="Downed"?(editing?.category||"Active"):$("category").value,p_location_label:$("locationLabel").value,p_notes:$("notes").value,p_expected_updated_at:editing?.updated_at||null,p_is_downed:$("category").value==="Downed"});if(r.error)throw r.error;$("editor").close();await load()}catch(err){$("editorMessage").textContent=err.message}finally{saving=false;$("saveTrailer").disabled=false}};
-$("trailerRows").onclick=async e=>{const editButton=e.target.closest("[data-edit]"),removeButton=e.target.closest("[data-remove]");if(editButton){edit(trailers.find(t=>t.id===editButton.dataset.edit));return}if(!removeButton||!admin)return;const t=trailers.find(t=>t.id===removeButton.dataset.remove);if(!t)return;const assigned=docks.some(d=>d.trailer_number===t.number);if(!confirm("Remove "+t.number+"?"+(assigned?" Its dock assignment will be released.":"")))return;removeButton.disabled=true;try{const r=await sb.rpc("remove_trailer",{p_id:t.id,p_expected_updated_at:t.updated_at});if(r.error)throw r.error;await load()}catch(err){$("pageMessage").textContent=err.message;removeButton.disabled=false}};
+$("trailerRows").onclick=async e=>{const historyButton=e.target.closest("[data-history]");if(historyButton){const trailer=trailers.find(t=>t.id===historyButton.dataset.history);if(trailer)openTrailerHistory(trailer);return}const editButton=e.target.closest("[data-edit]"),removeButton=e.target.closest("[data-remove]");if(editButton){edit(trailers.find(t=>t.id===editButton.dataset.edit));return}if(!removeButton||!admin)return;const t=trailers.find(t=>t.id===removeButton.dataset.remove);if(!t)return;const assigned=docks.some(d=>d.trailer_number===t.number);if(!confirm("Remove "+t.number+"?"+(assigned?" Its dock assignment will be released.":"")))return;removeButton.disabled=true;try{const r=await sb.rpc("remove_trailer",{p_id:t.id,p_expected_updated_at:t.updated_at});if(r.error)throw r.error;await load()}catch(err){$("pageMessage").textContent=err.message;removeButton.disabled=false}};
 $("loginForm").onsubmit=async e=>{e.preventDefault();$("loginMessage").textContent="Signing in…";try{const r=await sb.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(r.error)throw r.error;remember(r.data.session);await initialize(r.data.user)}catch(err){$("loginMessage").textContent=err.message}};
 $("signOut").onclick=async()=>{await sb.auth.signOut();try{localStorage.removeItem(REMEMBER);sessionStorage.removeItem(TAB)}catch{}location.href="index.html?v=20261030-downed-group-final"};
 $("themeToggle").onclick=()=>{const theme=document.documentElement.dataset.theme==="dark"?"light":"dark";document.documentElement.dataset.theme=theme;try{localStorage.setItem("live-trailer-board-theme-v1",theme)}catch{}};
-sb.auth.onAuthStateChange((event,session)=>{if(session)remember(session);if(event==="SIGNED_OUT"){window.DockVoice?.disconnect();admin=false;canViewTrailers=false;user=null;$("trailerPanel").hidden=true;$("editor").close();$("loginPanel").hidden=false;$("pageMessage").textContent="Sign in to manage trailers."}});
+sb.auth.onAuthStateChange((event,session)=>{if(session)remember(session);if(event==="SIGNED_OUT"){window.DockVoice?.disconnect();admin=false;canViewTrailers=false;user=null;historyDialog.close();$("trailerPanel").hidden=true;$("editor").close();$("loginPanel").hidden=false;$("pageMessage").textContent="Sign in to manage trailers."}});
 setInterval(()=>{if(user&&!document.hidden)access().catch(e=>$("pageMessage").textContent=e.message)},30000);
 (async()=>{try{let saved=null;try{saved=JSON.parse(localStorage.getItem(REMEMBER)||sessionStorage.getItem(TAB)||"null")}catch{}if(saved){const r=await sb.auth.setSession(saved);if(r.error)throw r.error;if(r.data.session?.user){remember(r.data.session);await initialize(r.data.session.user);return}}$("loginPanel").hidden=false;$("pageMessage").textContent="Sign in to manage trailers."}catch(err){$("loginPanel").hidden=false;$("pageMessage").textContent=err.message}})();
 </script></body></html>
