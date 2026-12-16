@@ -397,7 +397,10 @@ body{height:100dvh;overflow:hidden}
 .downed-warning{padding:10px;border:1px solid #d99b25;border-radius:8px;background:#5b3b152b;color:#d99b25;font-weight:800}
 .downed-trailers-panel .active-users-heading h2{color:#d99b25}
 </style>
-<style>.trailer-assignment-dot.downed,.trailer-assignment-dot.downed.assigned{background:#ef4444}</style>
+<style>
+.dock-trailer-target.storage .dock-trailer-dot,.trailer-assignment-dot.storage{background:#facc15}
+.dock-trailer-target.downed .dock-trailer-dot,.trailer-assignment-dot.downed{background:#ef4444}
+</style>
 <style>
 #boardScreen .yard-page-content{max-width:none;padding-inline:10px}
 .site-map{display:grid;grid-template-columns:230px minmax(112px,1fr) minmax(0,max-content);grid-template-rows:auto auto 1fr;align-items:start;margin-bottom:10px}
@@ -1695,6 +1698,20 @@ body{height:100dvh;overflow:hidden}
     let trailerCatalog=[],trailerCatalogChannel=null,trailerCatalogTimer=null;
     let selectedTrailerNumber=null;
 
+    function trailerDotStatus(trailer){
+      if(trailer?.is_downed)return "downed";
+      return trailer?.category==="Storage"?"storage":"";
+    }
+
+    function updateDockTrailerDot(target,number){
+      const status=trailerDotStatus(trailerCatalog.find(t=>t.number===number));
+      target.classList.toggle("downed",status==="downed");
+      target.classList.toggle("storage",status==="storage");
+      target.setAttribute("aria-label",number?
+        "Trailer "+number+(status?" · "+(status==="downed"?"Downed":"Storage"):""):
+        "No trailer assigned");
+    }
+
     function refreshDownedDockWarning(){
       const d=docks.get(selectedDockId),t=trailerCatalog.find(t=>t.number===d?.trailer_number),warning=$("dockDownedWarning");
       warning.hidden=!t?.is_downed;warning.textContent=t?.is_downed?"⚠ Trailer "+t.number+" is DOWNED.":"";
@@ -1774,6 +1791,10 @@ body{height:100dvh;overflow:hidden}
       const {data,error}=await supabase.from("trailers").select("id,number,category,location_label,notes,is_downed").order("number");
       if(error)throw error;
       trailerCatalog=data||[];
+      document.querySelectorAll(".dock-trailer-target").forEach(target=>{
+        const number=String(docks.get(target.dataset.dockId)?.trailer_number||"").trim();
+        updateDockTrailerDot(target,number);
+      });
       for(const [category,title] of [["Active","activeTrailersTitle"],["Downed","downedTrailersTitle"],["Storage","storageTrailersTitle"]]){
         const panel=$(title).closest("section"),items=trailerCatalog.filter(t=>category==="Downed"?t.is_downed:t.category===category&&!t.is_downed);
         panel.querySelector(".active-count").textContent=items.length;
@@ -1822,8 +1843,11 @@ body{height:100dvh;overflow:hidden}
         const number=item.dataset.trailerNumber,dock=locations.get(number);
         item.draggable=access.can("update_status");
         item.classList.toggle("trailer-selected",selectedTrailerNumber===number);
-        item.querySelector(".trailer-assignment-dot").classList.toggle("assigned",Boolean(dock));
-        item.querySelector(".trailer-assignment-dot").classList.toggle("downed",Boolean(trailerCatalog.find(t=>t.number===number)?.is_downed));
+        const dot=item.querySelector(".trailer-assignment-dot");
+        const status=trailerDotStatus(trailerCatalog.find(t=>t.number===number));
+        dot.classList.toggle("assigned",Boolean(dock));
+        dot.classList.toggle("downed",status==="downed");
+        dot.classList.toggle("storage",status==="storage");
         const location=dock?`Assigned to Building ${dock.building}, Dock ${dockNumber(dock.dock_number,dock.building)}`:"Not assigned to a dock";
         item.title=`${number} — ${location}${item.dataset.trailerNotes?" — "+item.dataset.trailerNotes:""}`;
         item.setAttribute("aria-label",item.title);
@@ -1840,7 +1864,7 @@ body{height:100dvh;overflow:hidden}
       const rows=trailerCatalog.filter(t=>[t.number,t.category,t.is_downed?"Downed":"",t.location_label,t.notes].join(" ").toLowerCase().includes(term));
       trailerPickerRows.innerHTML=rows.length?trailerPickerSort.sort(rows).map(t=>{
         const dock=[...docks.values()].find(d=>d.trailer_number===t.number),here=dock?.id===trailerPickerDockId;
-        return `<tr><td class="trailer-picker-number"><i class="trailer-assignment-dot ${t.is_downed?"downed":dock?"assigned":""}" aria-hidden="true"></i> ${safe(t.number)}</td><td>${safe(t.category)}${t.is_downed?' · ⚠ Downed':''}</td><td>${safe(t.location_label)}</td><td>${dock?`Building ${dock.building} · Dock ${dockNumber(dock.dock_number,dock.building)}`:"Unassigned"}</td><td class="trailer-picker-notes">${safe(t.notes)}</td><td><button type="button" class="secondary small" data-assign-trailer="${safe(t.number)}" ${here||trailerPickerSaving?"disabled":""}>${here?"Assigned here":"Assign"}</button></td></tr>`;
+        return `<tr><td class="trailer-picker-number"><i class="trailer-assignment-dot ${trailerDotStatus(t)||(dock?"assigned":"")}" aria-hidden="true"></i> ${safe(t.number)}</td><td>${safe(t.category)}${t.is_downed?' · ⚠ Downed':''}</td><td>${safe(t.location_label)}</td><td>${dock?`Building ${dock.building} · Dock ${dockNumber(dock.dock_number,dock.building)}`:"Unassigned"}</td><td class="trailer-picker-notes">${safe(t.notes)}</td><td><button type="button" class="secondary small" data-assign-trailer="${safe(t.number)}" ${here||trailerPickerSaving?"disabled":""}>${here?"Assigned here":"Assign"}</button></td></tr>`;
       }).join(""):'<tr><td colspan="6">No trailers found.</td></tr>';
     }
     function openTrailerPicker(dockId){
@@ -1893,7 +1917,7 @@ body{height:100dvh;overflow:hidden}
       target.type="button";target.className="dock-trailer-target"+(number?" assigned":"");
       target.dataset.dockId=String(d.id);
 
-      target.setAttribute("aria-label",target.title);
+      updateDockTrailerDot(target,number);
       target.innerHTML=`<i class="dock-trailer-dot" aria-hidden="true"></i>${number?`<span class="dock-trailer-number">${safe(number)}</span>`:""}`;
       target.addEventListener("pointerdown",e=>e.stopPropagation());
       target.addEventListener("click",e=>{e.preventDefault();e.stopPropagation();openTrailerPicker(d.id)});
