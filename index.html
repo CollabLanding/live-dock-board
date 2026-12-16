@@ -471,6 +471,62 @@ body{height:100dvh;overflow:hidden}
  .yard-trailer-panels .active-trailers-list{flex:auto;max-height:180px}
 }
 
+/* Driver accounts see requests first and the buildings in a single column. */
+#boardScreen[data-yard-role="Driver"] .yard-layout {
+  grid-template-columns:minmax(0,1fr);
+}
+#boardScreen[data-yard-role="Driver"] .yard-layout > .dock-history-panel {
+  grid-area:1 / 1;
+  contain:none;
+  min-height:0;
+}
+#boardScreen[data-yard-role="Driver"] .dock-history-panel .activity-list {
+  flex:0 1 auto;
+  max-height:min(36vh,320px);
+}
+#boardScreen[data-yard-role="Driver"] .yard-layout > .site-map {
+  grid-area:2 / 1;
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:auto auto auto auto;
+  gap:10px;
+}
+#boardScreen[data-yard-role="Driver"] .yard-layout > .yard-trailer-panels {
+  grid-area:3 / 1;
+  contain:none;
+  min-height:0;
+}
+#boardScreen[data-yard-role="Driver"] .yard-trailer-panels .active-trailers-list {
+  flex:auto;
+  max-height:180px;
+}
+#boardScreen[data-yard-role="Driver"] :is(.site-street,.site-road,.site-dock-road,.site-side-parking,.yard-outline) {
+  display:none;
+}
+#boardScreen[data-yard-role="Driver"] .site-building-100 { grid-area:1 / 1; margin-bottom:0; }
+#boardScreen[data-yard-role="Driver"] .site-east > .yard-label {
+  grid-area:2 / 1;
+  height:auto;
+  margin:0;
+}
+#boardScreen[data-yard-role="Driver"] .site-building-200 { grid-area:3 / 1; }
+#boardScreen[data-yard-role="Driver"] .site-building-300 {
+  grid-area:4 / 1;
+  grid-template-columns:minmax(0,1fr);
+  width:100%;
+  box-sizing:border-box;
+}
+#boardScreen[data-yard-role="Driver"] .site-building-300 .building-body {
+  writing-mode:horizontal-tb;
+  transform:none;
+}
+#boardScreen[data-yard-role="Driver"] #b300 {
+  flex-direction:row-reverse;
+  flex-wrap:wrap;
+  justify-content:flex-end;
+  width:auto;
+  min-width:0;
+}
+
 .building-picker{grid-template-columns:repeat(3,minmax(0,1fr))}
 </style>
 </head>
@@ -875,7 +931,7 @@ body{height:100dvh;overflow:hidden}
     const sideBilingual=side=>side==="Parking Lot"?"Parking Lot Side / Lado del estacionamiento":side==="Opposite Side"?"Opposite Side / Lado opuesto":`${side} / ${side}`;
     const userName=emailAddress=>String(emailAddress||"").split("@")[0]||"user";
     const setConnection=(text,mode="")=>{connectionBadge.textContent=text;connectionBadge.className="connection-badge"+(mode?` ${mode}`:"")};
-    const showLogin=()=>{chatTyping.stop();$("authLoading").classList.add("hidden");loginScreen.classList.remove("hidden");boardScreen.classList.add("hidden")};
+    const showLogin=()=>{delete boardScreen.dataset.yardRole;chatTyping.stop();$("authLoading").classList.add("hidden");loginScreen.classList.remove("hidden");boardScreen.classList.add("hidden")};
     const showBoard=()=>{boardScreen.classList.remove("yard-loading");$("authLoading").classList.add("hidden");loginScreen.classList.add("hidden");boardScreen.classList.remove("hidden")};
 
     function applyTheme(theme,save=true){
@@ -2654,7 +2710,7 @@ body{height:100dvh;overflow:hidden}
       chatChannel=supabase.channel("trailer-chat-live").on("postgres_changes",{event:"INSERT",schema:"public",table:"chat_messages"},handleChatRealtime).subscribe();
       subscribePresence();
     }
-    async function init(user){currentUser=user;userEmail.dataset.accountEmail=user.email||"";userEmail.textContent=(user.email||"").split("@")[0];setConnection("");try{await access.refresh();await chatTyping.start(user);await Promise.all([loadDocks(),loadHistory(true),loadActivityIndicators(),loadChat(),loadTrailerActivity(),loadTrailerCatalog(),loadDockGroups()]);showBoard();seedExistingMoveWarnings();subscribeRealtime();checkMoveWarnings();startMoveFadeTimer()}catch(err){setConnection("Connection issue","offline");if(boardScreen.classList.contains("hidden"))showLogin();alert("Could not load trailer board: "+err.message)}}
+    async function init(user){currentUser=user;userEmail.dataset.accountEmail=user.email||"";userEmail.textContent=(user.email||"").split("@")[0];setConnection("");try{await access.refresh();boardScreen.dataset.yardRole=access.role||"";await chatTyping.start(user);await Promise.all([loadDocks(),loadHistory(true),loadActivityIndicators(),loadChat(),loadTrailerActivity(),loadTrailerCatalog(),loadDockGroups()]);showBoard();seedExistingMoveWarnings();subscribeRealtime();checkMoveWarnings();startMoveFadeTimer()}catch(err){setConnection("Connection issue","offline");if(boardScreen.classList.contains("hidden"))showLogin();alert("Could not load trailer board: "+err.message)}}
 
     loginForm.addEventListener("submit",async e=>{
       e.preventDefault();unlockAudio();loginMessage.className="message";loginMessage.textContent="Signing in…";
