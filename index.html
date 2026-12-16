@@ -537,6 +537,20 @@ body{height:100dvh;overflow:hidden}
   min-width:0;
 }
 
+/* Insert the existing request panel directly before the map on phones. */
+#boardScreen[data-yard-role="Driver"] .board-main > .dock-history-panel {
+  display:flex;
+  flex-direction:column;
+  min-width:0;
+  margin-bottom:10px;
+}
+#boardScreen[data-yard-role="Driver"] .board-main > .dock-history-panel + .yard-layout > .site-map {
+  grid-row:1;
+}
+#boardScreen[data-yard-role="Driver"] .board-main > .dock-history-panel + .yard-layout > .yard-trailer-panels {
+  grid-row:2;
+}
+
 .building-picker{grid-template-columns:repeat(3,minmax(0,1fr))}
 </style>
 </head>
@@ -943,7 +957,19 @@ body{height:100dvh;overflow:hidden}
     const sideBilingual=side=>side==="Parking Lot"?"Parking Lot Side / Lado del estacionamiento":side==="Opposite Side"?"Opposite Side / Lado opuesto":`${side} / ${side}`;
     const userName=emailAddress=>String(emailAddress||"").split("@")[0]||"user";
     const setConnection=(text,mode="")=>{connectionBadge.textContent=text;connectionBadge.className="connection-badge"+(mode?` ${mode}`:"")};
-    const showLogin=()=>{delete boardScreen.dataset.yardRole;chatTyping.stop();$("authLoading").classList.add("hidden");loginScreen.classList.remove("hidden");boardScreen.classList.add("hidden")};
+    const driverPhoneLayout=matchMedia("(max-width: 760px), (display-mode: standalone) and (pointer: coarse)");
+    const yardLayout=boardScreen.querySelector(".yard-layout");
+    const recentActivityPanel=yardLayout.querySelector(".dock-history-panel");
+    function placeRecentActivity(){
+      if(boardScreen.dataset.yardRole==="Driver"&&driverPhoneLayout.matches){
+        if(recentActivityPanel.nextElementSibling!==yardLayout)yardLayout.before(recentActivityPanel);
+      }else if(recentActivityPanel.parentElement!==yardLayout){
+        yardLayout.prepend(recentActivityPanel);
+      }
+    }
+    driverPhoneLayout.addEventListener("change",placeRecentActivity);
+
+    const showLogin=()=>{delete boardScreen.dataset.yardRole;placeRecentActivity();chatTyping.stop();$("authLoading").classList.add("hidden");loginScreen.classList.remove("hidden");boardScreen.classList.add("hidden")};
     const showBoard=()=>{boardScreen.classList.remove("yard-loading");$("authLoading").classList.add("hidden");loginScreen.classList.add("hidden");boardScreen.classList.remove("hidden")};
 
     function applyTheme(theme,save=true){
@@ -2743,7 +2769,7 @@ body{height:100dvh;overflow:hidden}
       chatChannel=supabase.channel("trailer-chat-live").on("postgres_changes",{event:"INSERT",schema:"public",table:"chat_messages"},handleChatRealtime).subscribe();
       subscribePresence();
     }
-    async function init(user){currentUser=user;userEmail.dataset.accountEmail=user.email||"";userEmail.textContent=(user.email||"").split("@")[0];setConnection("");try{await access.refresh();boardScreen.dataset.yardRole=access.role||"";await chatTyping.start(user);await Promise.all([loadDocks(),loadHistory(true),loadActivityIndicators(),loadChat(),loadTrailerActivity(),loadTrailerCatalog(),loadDockGroups()]);showBoard();seedExistingMoveWarnings();subscribeRealtime();checkMoveWarnings();startMoveFadeTimer()}catch(err){setConnection("Connection issue","offline");if(boardScreen.classList.contains("hidden"))showLogin();alert("Could not load trailer board: "+err.message)}}
+    async function init(user){currentUser=user;userEmail.dataset.accountEmail=user.email||"";userEmail.textContent=(user.email||"").split("@")[0];setConnection("");try{await access.refresh();boardScreen.dataset.yardRole=access.role||"";placeRecentActivity();await chatTyping.start(user);await Promise.all([loadDocks(),loadHistory(true),loadActivityIndicators(),loadChat(),loadTrailerActivity(),loadTrailerCatalog(),loadDockGroups()]);showBoard();seedExistingMoveWarnings();subscribeRealtime();checkMoveWarnings();startMoveFadeTimer()}catch(err){setConnection("Connection issue","offline");if(boardScreen.classList.contains("hidden"))showLogin();alert("Could not load trailer board: "+err.message)}}
 
     loginForm.addEventListener("submit",async e=>{
       e.preventDefault();unlockAudio();loginMessage.className="message";loginMessage.textContent="Signing in…";
