@@ -475,27 +475,19 @@ body{height:100dvh;overflow:hidden}
 }
 
 /* Driver accounts see requests first and the buildings in a single column. */
-#boardScreen[data-yard-role="Driver"] .yard-layout {
+#boardScreen[data-yard-role="Driver"] .yard-workspace {
   grid-template-columns:minmax(0,1fr);
-}
-#boardScreen[data-yard-role="Driver"] .yard-layout > .dock-history-panel {
-  grid-area:1 / 1;
-  contain:none;
-  min-height:0;
 }
 #boardScreen[data-yard-role="Driver"] .dock-history-panel .activity-list {
   flex:0 1 auto;
   max-height:min(36vh,320px);
 }
-#boardScreen[data-yard-role="Driver"] .yard-layout > .site-map {
-  grid-area:2 / 1;
+#boardScreen[data-yard-role="Driver"] .site-map {
   grid-template-columns:minmax(0,1fr);
   grid-template-rows:auto auto auto auto;
   gap:10px;
 }
-#boardScreen[data-yard-role="Driver"] .yard-layout > .yard-trailer-panels {
-  grid-area:3 / 1;
-  contain:none;
+#boardScreen[data-yard-role="Driver"] .yard-trailer-panels {
   min-height:0;
 }
 #boardScreen[data-yard-role="Driver"] .yard-trailer-panels .active-trailers-list {
@@ -530,20 +522,13 @@ body{height:100dvh;overflow:hidden}
   min-width:0;
 }
 
-/* Insert the existing request panel directly before the map on phones. */
+/* Keep requests directly above the map in Driver view. */
 #boardScreen[data-yard-role="Driver"] .board-main > .dock-history-panel {
   display:flex;
   flex-direction:column;
   min-width:0;
   margin-bottom:10px;
 }
-#boardScreen[data-yard-role="Driver"] .board-main > .dock-history-panel + .yard-layout > .site-map {
-  grid-row:1;
-}
-#boardScreen[data-yard-role="Driver"] .board-main > .dock-history-panel + .yard-layout > .yard-trailer-panels {
-  grid-row:2;
-}
-
 .building-picker{grid-template-columns:repeat(3,minmax(0,1fr))}
 </style>
 </head>
@@ -948,17 +933,17 @@ body{height:100dvh;overflow:hidden}
     const sideBilingual=side=>side==="Parking Lot"?"Parking Lot Side / Lado del estacionamiento":side==="Opposite Side"?"Opposite Side / Lado opuesto":`${side} / ${side}`;
     const userName=emailAddress=>String(emailAddress||"").split("@")[0]||"user";
     const setConnection=(text,mode="")=>{connectionBadge.textContent=text;connectionBadge.className="connection-badge"+(mode?` ${mode}`:"")};
-    const driverPhoneLayout=matchMedia("(max-width: 760px), (display-mode: standalone) and (pointer: coarse)");
-    const yardLayout=boardScreen.querySelector(".yard-layout");
-    const recentActivityPanel=yardLayout.querySelector(".dock-history-panel");
+    const siteMap=boardScreen.querySelector(".site-map");
+    const yardWorkspace=boardScreen.querySelector(".yard-workspace");
+    const recentActivityPanel=yardWorkspace?.querySelector(".dock-history-panel");
     function placeRecentActivity(){
-      if(boardScreen.dataset.yardRole==="Driver"&&driverPhoneLayout.matches){
-        if(recentActivityPanel.nextElementSibling!==yardLayout)yardLayout.before(recentActivityPanel);
-      }else if(recentActivityPanel.parentElement!==yardLayout){
-        yardLayout.prepend(recentActivityPanel);
+      if(!siteMap||!recentActivityPanel)return;
+      if(boardScreen.dataset.yardRole==="Driver"){
+        if(recentActivityPanel.nextElementSibling!==siteMap)siteMap.before(recentActivityPanel);
+      }else if(recentActivityPanel.parentElement!==yardWorkspace){
+        yardWorkspace.prepend(recentActivityPanel);
       }
     }
-    driverPhoneLayout.addEventListener("change",placeRecentActivity);
 
     const showLogin=()=>{delete boardScreen.dataset.yardRole;placeRecentActivity();chatTyping.stop();$("authLoading").classList.add("hidden");loginScreen.classList.remove("hidden");boardScreen.classList.add("hidden")};
     const showBoard=()=>{boardScreen.classList.remove("yard-loading");$("authLoading").classList.add("hidden");loginScreen.classList.add("hidden");boardScreen.classList.remove("hidden")};
