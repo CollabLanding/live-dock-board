@@ -530,6 +530,9 @@ body{height:100dvh;overflow:hidden}
   margin-bottom:10px;
 }
 .building-picker{grid-template-columns:repeat(3,minmax(0,1fr))}
+.dock-outbound{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;font-weight:700}
+#yardTransferActivity{max-height:180px;overflow:auto;margin-bottom:6px}
+#yardTransferActivity .activity-item{padding-block:5px}
 </style>
 </head>
 <body>
@@ -633,7 +636,7 @@ body{height:100dvh;overflow:hidden}
 
       <section class="panel trailer-history-panel" aria-labelledby="trailerActivityTitle">
         <div class="section-heading"><div><h2 id="trailerActivityTitle">Trailer Activity</h2></div></div>
-        <div id="trailerActivityList" class="activity-list" aria-live="polite"><div class="activity-empty">No trailer activity yet.</div></div>
+        <div id="yardTransferActivity" hidden></div><div id="trailerActivityList" class="activity-list" aria-live="polite"><div class="activity-empty">No trailer activity yet.</div></div>
       </section>
 
       <section class="panel chat-panel">
@@ -1175,6 +1178,34 @@ body{height:100dvh;overflow:hidden}
       }
     }
 
+
+    let yardTransferRows=[];
+    function renderDockOutbound(button,dockId){
+      const planned=yardTransferRows.filter(row=>row.state==="planned"&&String(row.dock_id)===String(dockId));
+      const existing=button.querySelector(".dock-outbound");
+      if(!planned.length){existing?.remove();return}
+      const label=existing||document.createElement("span");
+      label.className="dock-outbound";
+      label.textContent=planned.length===1?"Outbound · #"+planned[0].move_number:planned.length+" outbound";
+      label.title=planned.map(row=>"Move #"+row.move_number+" · "+(row.trailer_number||"Trailer unconfirmed")+" → "+row.destination).join("\n");
+      if(!existing)button.append(label);
+    }
+    async function loadYardTransfers(){
+      const user=currentUser;
+      if(!user||!access.can("view_board")&&!access.can("view_activity"))return;
+      const {data,error}=await supabase.rpc("get_yard_transfer_trailers");
+      if(error||currentUser!==user)return;
+      yardTransferRows=data||[];
+      document.querySelectorAll(".dock-button[data-dock-id]").forEach(button=>renderDockOutbound(button,button.dataset.dockId));
+      const activity=$("yardTransferActivity");
+      const entries=yardTransferRows.filter(row=>row.state!=="planned").slice(0,20);
+      const status={review:"Departure needs review · dock left as-is",departed:"Departed",arrived:"Arrived",
+        cancelled_after_departure:"Cancelled after departure"};
+      activity.hidden=!entries.length;
+      activity.innerHTML=entries.map(row=>`<div class="activity-item"><div><strong>${safe(row.trailer_number||"Trailer unconfirmed")}</strong> · ${safe(status[row.state]||row.state)}</div><div>Move #${safe(row.move_number)} · B${safe(row.building)} D${safe(row.dock_number)} → ${safe(row.destination)}</div><div class="time">${new Date(row.updated_at).toLocaleString()} · ${safe(row.driver||"")}</div></div>`).join("");
+    }
+    setInterval(()=>{if(!document.hidden)void loadYardTransfers()},10000);
+    document.addEventListener("visibilitychange",()=>{if(!document.hidden)void loadYardTransfers()});
 
     function renderTrailerActivity(){
       trailerActivityList.innerHTML=trailerActivityRows.length?trailerActivityRows.map(row=>{
@@ -1992,6 +2023,7 @@ body{height:100dvh;overflow:hidden}
         if(moveAge){b.classList.add("move-aging");b.style.background=moveAge.background}
         const flag=indicator?`<span class="dock-activity-flag ${indicator.flag}" title="${safe(indicator.status)}" aria-label="${safe(indicator.status)}"></span>`:"";
         b.innerHTML=`${flag}<div class="dock-number">${dockNumber(d.dock_number,d.building)}</div><div class="dock-status ${st==="Custom"?"custom-label":""}">${safe(statusDisplay)}</div>${moveLabel(d)?`<div class="dock-move">${safe(moveLabel(d))}</div>`:""}`;
+        renderDockOutbound(b,d.id);
         b.setAttribute("aria-label",`Building ${d.building}, dock ${dockNumber(d.dock_number,d.building)}, ${statusDisplay}${moveLabel(d)?", "+moveLabel(d)+(moveAge?`, timer ${moveAge.paused?"paused at ":""}${Math.floor(moveAge.minutes)} minutes`:""):""}${indicator?", activity "+indicator.status:""}`);
 
         b.addEventListener("pointerdown",e=>{
@@ -2745,7 +2777,7 @@ body{height:100dvh;overflow:hidden}
       chatChannel=supabase.channel("trailer-chat-live").on("postgres_changes",{event:"INSERT",schema:"public",table:"chat_messages"},handleChatRealtime).subscribe();
       subscribePresence();
     }
-    async function init(user){currentUser=user;userEmail.dataset.accountEmail=user.email||"";userEmail.textContent=(user.email||"").split("@")[0];setConnection("");try{await access.refresh();boardScreen.dataset.yardRole=access.role||"";placeRecentActivity();await chatTyping.start(user);await Promise.all([loadDocks(),loadHistory(true),loadActivityIndicators(),loadChat(),loadTrailerActivity(),loadTrailerCatalog(),loadDockGroups()]);showBoard();seedExistingMoveWarnings();subscribeRealtime();checkMoveWarnings();startMoveFadeTimer()}catch(err){setConnection("Connection issue","offline");if(boardScreen.classList.contains("hidden"))showLogin();alert("Could not load trailer board: "+err.message)}}
+    async function init(user){currentUser=user;userEmail.dataset.accountEmail=user.email||"";userEmail.textContent=(user.email||"").split("@")[0];setConnection("");try{await access.refresh();boardScreen.dataset.yardRole=access.role||"";placeRecentActivity();await chatTyping.start(user);await Promise.all([loadDocks(),loadHistory(true),loadActivityIndicators(),loadChat(),loadTrailerActivity(),loadTrailerCatalog(),loadDockGroups()]);showBoard();void loadYardTransfers();seedExistingMoveWarnings();subscribeRealtime();checkMoveWarnings();startMoveFadeTimer()}catch(err){setConnection("Connection issue","offline");if(boardScreen.classList.contains("hidden"))showLogin();alert("Could not load trailer board: "+err.message)}}
 
     loginForm.addEventListener("submit",async e=>{
       e.preventDefault();unlockAudio();loginMessage.className="message";loginMessage.textContent="Signing in…";
@@ -2826,7 +2858,7 @@ body{height:100dvh;overflow:hidden}
       try{if(presenceChannel)await presenceChannel.untrack()}catch(_err){}
       for(const channel of [dockChannel,historyChannel,chatChannel,presenceChannel,trailerActivityChannel,trailerCatalogChannel]){if(channel)supabase.removeChannel(channel)}
       dockChannel=null;historyChannel=null;chatChannel=null;presenceChannel=null;trailerActivityChannel=null;trailerCatalogChannel=null;clearTimeout(trailerCatalogTimer);clearTimeout(trailerActivityTimer);trailerActivityLoadVersion++;
-      window.DockVoice?.disconnect();await supabase.auth.signOut();groupLoadVersion++;dockGroups=[];if(groupChannel){await supabase.removeChannel(groupChannel);groupChannel=null}currentUser=null;docks.clear();activityIndicators.clear();activityStatusCache.clear();activityIndicatorRows=[];chatMessages=[];warnedMoveKeys.clear();remindedMoveKeys.clear();pendingLocalActivitySounds.clear();pendingSealCompletionDockIds.clear();
+      window.DockVoice?.disconnect();await supabase.auth.signOut();groupLoadVersion++;dockGroups=[];if(groupChannel){await supabase.removeChannel(groupChannel);groupChannel=null}currentUser=null;yardTransferRows=[];$("yardTransferActivity").replaceChildren();docks.clear();activityIndicators.clear();activityStatusCache.clear();activityIndicatorRows=[];chatMessages=[];warnedMoveKeys.clear();remindedMoveKeys.clear();pendingLocalActivitySounds.clear();pendingSealCompletionDockIds.clear();
       activeUsersCount.textContent="0";activeUsersList.innerHTML='<div class="active-empty">Not signed in</div>';renderChat();
       if(doneExpiryTimer)clearTimeout(doneExpiryTimer);if(moveFadeTimer)clearInterval(moveFadeTimer);moveFadeTimer=null;showLogin()
     });
