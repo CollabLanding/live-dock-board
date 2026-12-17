@@ -530,7 +530,6 @@ body{height:100dvh;overflow:hidden}
   margin-bottom:10px;
 }
 .building-picker{grid-template-columns:repeat(3,minmax(0,1fr))}
-.dock-button.has-outbound .dock-status-default,
 .dock-button:not(.has-outbound) .dock-outbound,
 #statusToggle.has-outbound .status-heading-default,
 #statusToggle:not(.has-outbound) #dockOutboundPlan{display:none}
@@ -1191,7 +1190,7 @@ body{height:100dvh;overflow:hidden}
       const hasOutbound=plannedOutbound(dockId).length>0;
       button.classList.toggle("has-outbound",hasOutbound);
       const label=button.dataset.dockLabel;
-      button.setAttribute("aria-label",hasOutbound?label.replace("[status]","LOADING Outbound"):label.replace("[status]",()=>button.dataset.dockStatus));
+      button.setAttribute("aria-label",label.replace("[status]",()=>button.dataset.dockStatus+(hasOutbound?" Outbound":"")));
     }
     function renderOutboundPlan(dockId){
       const plans=plannedOutbound(dockId);
@@ -2035,7 +2034,7 @@ body{height:100dvh;overflow:hidden}
         const moveAge=moveAgeStyle(d);
         if(moveAge){b.classList.add("move-aging");b.style.background=moveAge.background}
         const flag=indicator?`<span class="dock-activity-flag ${indicator.flag}" title="${safe(indicator.status)}" aria-label="${safe(indicator.status)}"></span>`:"";
-        b.innerHTML=`${flag}<div class="dock-number">${dockNumber(d.dock_number,d.building)}</div><div class="dock-status ${st==="Custom"?"custom-label":""}"><span class="dock-status-default">${safe(statusDisplay)}</span><span class="dock-outbound" data-no-translate>LOADING Outbound</span></div>${moveLabel(d)?`<div class="dock-move">${safe(moveLabel(d))}</div>`:""}`;
+        b.innerHTML=`${flag}<div class="dock-number">${dockNumber(d.dock_number,d.building)}</div><div class="dock-status ${st==="Custom"?"custom-label":""}"><span class="dock-status-default">${safe(statusDisplay)}</span><span class="dock-outbound" data-no-translate> Outbound</span></div>${moveLabel(d)?`<div class="dock-move">${safe(moveLabel(d))}</div>`:""}`;
         b.dataset.dockStatus=statusDisplay;
         b.dataset.dockLabel=`Building ${d.building}, dock ${dockNumber(d.dock_number,d.building)}, [status]${moveLabel(d)?", "+moveLabel(d)+(moveAge?`, timer ${moveAge.paused?"paused at ":""}${Math.floor(moveAge.minutes)} minutes`:""):""}${indicator?", activity "+indicator.status:""}`;
         renderDockOutbound(b,d.id);
