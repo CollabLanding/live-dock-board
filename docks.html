@@ -18,6 +18,11 @@ html[data-theme="dark"] .yard-nav-primary a[aria-current="page"]{color:#fff}
     *{overflow-wrap:normal!important;word-break:normal!important;hyphens:none!important}
 
 .dock-groups-dialog{width:min(880px,calc(100vw - 24px))}.group-tools{display:flex;gap:10px;margin-bottom:18px}.group-tools select{flex:1}.group-dock-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(44px,1fr));gap:6px}.group-dock-grid button{padding:10px 4px}.group-dock-grid .selected{background:#2563eb;color:#fff;border-color:#2563eb}.group-dock-grid button:disabled{opacity:.4;cursor:default}
+#dockHistory{width:min(640px,calc(100% - 32px));max-height:85vh;overflow:auto}
+#dockHistoryEntries{padding-left:24px}
+#dockHistoryEntries li{padding:8px 0;border-bottom:1px solid var(--line)}
+#dockHistoryEntries p{margin:4px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.dock-row-actions{display:flex;gap:6px;flex-wrap:nowrap}
 </style><script src="word-fit.js?v=20261026-stable-nav" defer></script>
 <script src="popup-dismiss.js?v=20261016" defer></script>
 <script src="site-language.js?v=20261014" defer></script><script src="yard-account.js?v=20261026-static-header" defer></script>
@@ -160,6 +165,12 @@ body{height:100dvh;overflow:hidden}
 <section id="loginPanel" class="panel login" hidden><h2>Sign in</h2><form id="loginForm" class="form-grid"><label>Email<input id="email" type="email" autocomplete="username" required></label><label>Password<input id="password" type="password" autocomplete="current-password" required></label><button class="primary">Sign in</button><p id="loginMessage" role="status"></p></form></section>
 <p id="pageMessage" class="notice" role="status"></p>
 <section id="dockPanel" class="panel" hidden><div class="toolbar"><input id="search" type="search" placeholder="Search docks, trailers or notes…" aria-label="Search docks"><select id="buildingFilter" aria-label="Filter building"><option value="">All Buildings</option><option value="100">Building 100</option><option value="200">Building 200</option><option value="300">Building 300</option></select><span id="counts" class="counts"></span><button id="grouping" type="button">Grouping</button><button id="refresh" type="button">Refresh</button></div><div class="scroll"><table><thead><tr><th data-sort="building">Building</th><th data-sort="dock_number">Dock</th><th data-sort="side">Side</th><th data-sort="status">Status</th><th data-sort="trailer_number">Trailer</th><th data-sort="visibility">Visibility</th><th data-sort="notes">Notes</th><th>Actions</th></tr></thead><tbody id="dockRows"></tbody></table></div></section>
+<dialog id="dockHistory" aria-labelledby="dockHistoryTitle">
+  <div class="dialog-heading"><h2 id="dockHistoryTitle">Dock History</h2><form method="dialog"><button aria-label="Close dock history">×</button></form></div>
+  <p id="dockHistoryMessage" role="status"></p>
+  <ol id="dockHistoryEntries"></ol>
+  <button id="dockHistoryMore" type="button" hidden>Load more</button>
+</dialog>
 <dialog id="editor"><div class="dialog-heading"><h2 id="editorTitle">Edit Dock</h2><button id="closeEditor" type="button" aria-label="Close">×</button></div><form id="dockForm"><div class="form-grid"><p id="dockInfo" class="muted"></p><label>Notes<textarea id="notes" maxlength="5000" placeholder="Add dock notes…"></textarea></label><label style="display:flex;align-items:center;gap:8px"><input id="isHidden" type="checkbox">Hide dock in Yard View</label></div><p id="editorMessage" class="notice" role="status"></p><div class="form-actions"><button id="cancelEditor" type="button">Cancel</button><button id="saveDock" class="primary">Save Dock</button></div></form></dialog>
     </div>
 </div></main><script src="table-sort.js?v=20261013"></script>
@@ -173,19 +184,75 @@ const REMEMBER="live-trailer-board-remembered-session-v1",TAB="live-trailer-boar
 const groupManager=window.createDockGroupManager(sb,()=>docks,()=>admin);$("grouping").onclick=()=>groupManager.open();
 function remember(session){if(!session)return;const snap={access_token:session.access_token,refresh_token:session.refresh_token};try{const storage=localStorage.getItem(REMEMBER)?localStorage:sessionStorage,key=storage===localStorage?REMEMBER:TAB;storage.setItem(key,JSON.stringify(snap))}catch{}}
 const tableSort=window.createTableSort($("dockRows").closest("table"),(d,key)=>key==="building"?[d.building,dockPosition(d.building,d.dock_number)]:key==="dock_number"?dockPosition(d.building,d.dock_number):key==="visibility"?(d.is_hidden?"Hidden":"Visible"):key==="status"?(d.status==="Open Dock"?"Open":d.status):d[key],()=>render(),"building");
-function render(){const term=$("search").value.trim().toLowerCase(),building=$("buildingFilter").value,filtered=docks.filter(d=>(!building||String(d.building)===building)&&[d.building,dockNumber(d.dock_number,d.building),d.side,d.status,d.trailer_number,d.notes].join(" ").toLowerCase().includes(term));$("counts").textContent=filtered.length+" of "+docks.length+" docks";$("dockRows").innerHTML=filtered.length?tableSort.sort(filtered).map(d=>'<tr><td>'+d.building+'</td><td class="number">'+dockNumber(d.dock_number,d.building)+'</td><td>'+esc(d.side)+'</td><td>'+esc(d.status==='Open Dock'?'Open':d.status)+'</td><td class="number">'+esc(d.trailer_number||'—')+'</td><td>'+ (d.is_hidden?'Hidden':'Visible')+'</td><td class="notes">'+esc(d.notes||'')+'</td><td><button data-edit="'+d.id+'" type="button">Edit</button></td></tr>').join(""):'<tr><td colspan="8" class="muted">No docks found.</td></tr>'}
-async function access(){const r=await sb.rpc("get_dock_access");if(r.error)throw r.error;$("userLabel").dataset.accountRole=r.data?.role||"";$("dockRoleLabel").textContent=r.data?.role||"";admin=["Owner","Admin"].includes(r.data?.role);$("dockPanel").hidden=!admin;if(!admin){groupManager.close();$("editor").close();$("pageMessage").textContent="Admins can manage docks. Return to the Live Trailer Board.";if(channel){await sb.removeChannel(channel);channel=null}}return admin}
+function render(){const term=$("search").value.trim().toLowerCase(),building=$("buildingFilter").value,filtered=docks.filter(d=>(!building||String(d.building)===building)&&[d.building,dockNumber(d.dock_number,d.building),d.side,d.status,d.trailer_number,d.notes].join(" ").toLowerCase().includes(term));$("counts").textContent=filtered.length+" of "+docks.length+" docks";$("dockRows").innerHTML=filtered.length?tableSort.sort(filtered).map(d=>'<tr><td>'+d.building+'</td><td class="number">'+dockNumber(d.dock_number,d.building)+'</td><td>'+esc(d.side)+'</td><td>'+esc(d.status==='Open Dock'?'Open':d.status)+'</td><td class="number">'+esc(d.trailer_number||'—')+'</td><td>'+ (d.is_hidden?'Hidden':'Visible')+'</td><td class="notes">'+esc(d.notes||'')+'</td><td><div class="dock-row-actions"><button data-edit="'+d.id+'" type="button">Edit</button><button data-history="'+d.id+'" type="button">History</button></div></td></tr>').join(""):'<tr><td colspan="8" class="muted">No docks found.</td></tr>'}
+const historyDialog=$("dockHistory");
+const historyEntries=$("dockHistoryEntries"),historyMessage=$("dockHistoryMessage"),historyMore=$("dockHistoryMore");
+const historyDate=new Intl.DateTimeFormat(undefined,{dateStyle:"medium",timeStyle:"short",timeZone:"America/Chicago"});
+const historyPageSize=50;
+let historyDock=null,historyCursor=0,historyRequest=0;
+
+function openDockHistory(dock){
+  if(!admin||!dock)return;
+  historyDock=dock;
+  historyCursor=0;
+  historyEntries.replaceChildren();
+  $("dockHistoryTitle").textContent="Building "+dock.building+" · Dock "+dockNumber(dock.dock_number,dock.building)+" History";
+  historyMore.hidden=true;
+  historyDialog.showModal();
+  loadDockHistory();
+}
+
+async function loadDockHistory(){
+  const request=++historyRequest;
+  historyMore.disabled=true;
+  historyMessage.textContent="Loading history…";
+  try{
+    const {data,error}=await sb.rpc("get_dock_change_history",{p_dock_id:historyDock.id,p_offset:historyCursor});
+    if(request!==historyRequest||!historyDialog.open)return;
+    if(error)throw error;
+    const page=data.slice(0,historyPageSize);
+    for(const change of page){
+      const entry=document.createElement("li"),time=document.createElement("time");
+      time.dateTime=change.changed_at;
+      time.textContent=historyDate.format(new Date(change.changed_at));
+      entry.append(time);
+      const addLine=text=>{
+        const line=document.createElement("p");
+        line.textContent=text;
+        entry.append(line);
+      };
+      const label=change.kind.toLowerCase();
+      addLine("Previous "+label+": "+(change.previous_value||"N/A"));
+      addLine("Updated "+label+": "+(change.new_value||"N/A"));
+      historyEntries.append(entry);
+    }
+    historyCursor+=page.length;
+    historyMore.hidden=data.length<=historyPageSize;
+    historyMessage.textContent=historyCursor?"":"No status or note changes have been recorded.";
+  }catch(error){
+    if(request===historyRequest&&historyDialog.open){
+      historyMessage.textContent="Could not load dock history: "+error.message;
+      historyMore.hidden=false;
+      historyMore.textContent="Retry";
+    }
+  }finally{
+    if(request===historyRequest)historyMore.disabled=false;
+  }
+}
+historyMore.onclick=()=>{historyMore.textContent="Load more";loadDockHistory()};
+historyDialog.addEventListener("close",()=>{historyRequest++;historyMore.textContent="Load more"});
+async function access(){const r=await sb.rpc("get_dock_access");if(r.error)throw r.error;$("userLabel").dataset.accountRole=r.data?.role||"";$("dockRoleLabel").textContent=r.data?.role||"";admin=["Owner","Admin"].includes(r.data?.role);$("dockPanel").hidden=!admin;if(!admin){groupManager.close();historyDialog.close();$("editor").close();$("pageMessage").textContent="Admins can manage docks. Return to the Live Trailer Board.";if(channel){await sb.removeChannel(channel);channel=null}}return admin}
 async function load(){if(!admin)return;const version=++loadingVersion;const r=await sb.from("docks").select("*").order("building").order("side").order("dock_number");if(version!==loadingVersion)return;if(r.error)throw r.error;docks=r.data||[];render();$("pageMessage").textContent=""}
 function queueLoad(){clearTimeout(reloadTimer);reloadTimer=setTimeout(()=>load().catch(e=>$("pageMessage").textContent=e.message),120)}
 async function initialize(u){user=u;$("userLabel").dataset.accountEmail=u.email||"";$("userLabel").textContent=(u.email||"").split("@")[0];$("signOut").hidden=false;$("loginPanel").hidden=true;if(!await access())return;await load();window.DockVoice?.connect(sb,u.id);if(channel)await sb.removeChannel(channel);channel=sb.channel("dock-management-live").on("postgres_changes",{event:"*",schema:"public",table:"docks"},queueLoad).subscribe(status=>{const badge=$("connectionBadge");badge.textContent=status==="SUBSCRIBED"?"Live":status==="CHANNEL_ERROR"||status==="TIMED_OUT"?"Connection issue":"";badge.className="connection-badge "+(status==="SUBSCRIBED"?"live":status==="CHANNEL_ERROR"||status==="TIMED_OUT"?"offline":"")})}
 function edit(d){if(!admin||!d)return;editing=d;$("editorTitle").textContent="Building "+d.building+" · Dock "+dockNumber(d.dock_number,d.building);$("dockInfo").textContent=d.side+" · "+d.status+(d.trailer_number?" · "+d.trailer_number:"");$("notes").value=d.notes||"";$("isHidden").checked=Boolean(d.is_hidden);$("editorMessage").textContent="";$("editor").showModal();$("notes").focus()}
 $("closeEditor").onclick=$("cancelEditor").onclick=()=>{if(!saving)$("editor").close()};$("editor").addEventListener("cancel",e=>{if(saving)e.preventDefault()});$("search").oninput=render;$("buildingFilter").onchange=render;$("refresh").onclick=()=>load().catch(e=>$("pageMessage").textContent=e.message);
 $("dockForm").onsubmit=async e=>{e.preventDefault();if(!admin||saving||!editing)return;saving=true;$("saveDock").disabled=true;$("editorMessage").textContent="Saving…";try{const r=await sb.rpc("save_dock_details",{p_id:editing.id,p_notes:$("notes").value,p_is_hidden:$("isHidden").checked,p_expected_updated_at:editing.updated_at});if(r.error)throw r.error;$("editor").close();await load()}catch(err){$("editorMessage").textContent=err.message}finally{saving=false;$("saveDock").disabled=false}};
-$("dockRows").onclick=e=>{const button=e.target.closest("[data-edit]");if(button)edit(docks.find(d=>d.id===button.dataset.edit))};
+$("dockRows").onclick=e=>{const history=e.target.closest("[data-history]");if(history){openDockHistory(docks.find(d=>d.id===history.dataset.history));return}const button=e.target.closest("[data-edit]");if(button)edit(docks.find(d=>d.id===button.dataset.edit))};
 $("loginForm").onsubmit=async e=>{e.preventDefault();$("loginMessage").textContent="Signing in…";try{const r=await sb.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(r.error)throw r.error;remember(r.data.session);await initialize(r.data.user)}catch(err){$("loginMessage").textContent=err.message}};
 $("signOut").onclick=async()=>{await sb.auth.signOut();try{localStorage.removeItem(REMEMBER);sessionStorage.removeItem(TAB)}catch{}location.href="./"};
 $("themeToggle").onclick=()=>{const theme=document.documentElement.dataset.theme==="dark"?"light":"dark";document.documentElement.dataset.theme=theme;try{localStorage.setItem("live-trailer-board-theme-v1",theme)}catch{}};
-sb.auth.onAuthStateChange((event,session)=>{if(session)remember(session);if(event==="SIGNED_OUT"){window.DockVoice?.disconnect();admin=false;user=null;groupManager.close();$("dockPanel").hidden=true;$("editor").close();$("loginPanel").hidden=false;$("pageMessage").textContent="Sign in to manage docks."}});
+sb.auth.onAuthStateChange((event,session)=>{if(session)remember(session);if(event==="SIGNED_OUT"){window.DockVoice?.disconnect();admin=false;user=null;groupManager.close();historyDialog.close();$("dockPanel").hidden=true;$("editor").close();$("loginPanel").hidden=false;$("pageMessage").textContent="Sign in to manage docks."}});
 setInterval(()=>{if(user&&!document.hidden)access().catch(e=>$("pageMessage").textContent=e.message)},30000);
 (async()=>{try{let saved=null;try{saved=JSON.parse(localStorage.getItem(REMEMBER)||sessionStorage.getItem(TAB)||"null")}catch{}if(saved){const r=await sb.auth.setSession(saved);if(r.error)throw r.error;if(r.data.session?.user){remember(r.data.session);await initialize(r.data.session.user);return}}$("loginPanel").hidden=false;$("pageMessage").textContent="Sign in to manage docks."}catch(err){$("loginPanel").hidden=false;$("pageMessage").textContent=err.message}})();
 </script></body></html>
