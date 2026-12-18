@@ -532,6 +532,10 @@ body{height:100dvh;overflow:hidden}
   min-width:0;
   margin-bottom:10px;
 }
+.request-grip{touch-action:none;cursor:grab;flex:none;align-self:flex-start;padding:4px 7px}
+.request-grip:active{cursor:grabbing}
+#requestsList .request-drop-before{box-shadow:inset 0 3px 0 var(--text)}
+#requestsList .request-drop-after{box-shadow:inset 0 -3px 0 var(--text)}
 .building-picker{grid-template-columns:repeat(3,minmax(0,1fr))}
 .dock-button:not(.has-outbound) .dock-outbound,
 #statusToggle.has-outbound .status-heading-default,
@@ -629,7 +633,7 @@ body{height:100dvh;overflow:hidden}
       <div class="dock-activity-stack">
       <section id="dockRequestsPanel" class="panel dock-history-panel" aria-labelledby="requestsTitle">
         <div class="section-heading"><h2 id="requestsTitle">Requests</h2></div>
-        <div id="requestsList" class="activity-list"></div>
+        <div id="requestsList" class="activity-list"></div><p id="requestOrderMessage" role="status" class="activity-empty" hidden></p>
       </section>
       <section id="dockRecentPanel" class="panel dock-history-panel" aria-labelledby="recentActivityTitle">
         <div class="section-heading activity-heading">
@@ -1303,19 +1307,24 @@ body{height:100dvh;overflow:hidden}
     }
     const requestsList=$("requestsList");
     let pendingRequests=[],requestFetchVersion=0,historyRefreshQueued=false;
+    let requestDrag=null,savingRequestOrder=false;
+    const canReorderRequests=()=>access.can("view_activity")&&["request_moves","respond_moves","update_status"].some(permission=>access.can(permission));
     async function loadRequests(){
       const user=currentUser,version=++requestFetchVersion;
-      if(!user||!access.can("view_activity"))return;
+      if(!user||requestDrag||savingRequestOrder||!access.can("view_activity"))return;
       const {data,error}=await supabase.rpc("get_pending_dock_requests");
-      if(version!==requestFetchVersion||user!==currentUser)return;
+      if(version!==requestFetchVersion||user!==currentUser||requestDrag||savingRequestOrder)return;
       if(error){
         if(!pendingRequests.length)requestsList.innerHTML='<div class="activity-empty">Could not load requests.</div>';
         console.error(error);return;
       }
-      pendingRequests=data||[];
+      const next=data||[];
+      if(next.length&&JSON.stringify(next)===JSON.stringify(pendingRequests)&&requestsList.firstElementChild)return;
+      pendingRequests=next;
       for(const row of pendingRequests)activityStatusCache.set(row.id,row.activity_status||null);
       renderRequests();
     }
+    setInterval(()=>{if(!document.hidden)void loadRequests().catch(console.error)},5000);
     async function loadHistory(reset=false){
       if(historyLoading){historyRefreshQueued=true;return}
       const requests=loadRequests();
@@ -2132,11 +2141,11 @@ body{height:100dvh;overflow:hidden}
       const cards=[["Open",count("Open Dock"),"var(--open)"],["Empty",count("Empty Trailer"),"var(--empty)"],["Loading",count("Loading"),"var(--loading)"],["Loaded",count("Loaded"),"var(--loaded)"],["Ready",count("Ready"),"var(--ready)"],["Finished",count("Finished Product"),"var(--finished)"],["3PL",count("3PL"),"var(--threepl)"],["Need Empty",count("Need An Empty"),"var(--needempty)"],["Custom",count("Custom"),"var(--custom)"],["Closed",count("Closed"),"var(--hold)"],["Destruction",count("Destruction"),"var(--oos)"],["Requests",moves,"var(--accent)"]];
       summaryCards.innerHTML=cards.map(([l,v,c])=>`<div class="summary-card"><div class="label"><i class="summary-dot" style="background:${c}"></i>${l}</div><div class="value">${v}</div></div>`).join("")
     }
-    function formatMove(building,dockNo){
+    function formatMove(building,dockNo,group){
       if(!building)return "";
       return dockNo!=null
         ?`Building / Edificio ${building}, Dock / Puerta ${dockNumber(dockNo,building)}`
-        :`Building / Edificio ${building} (General)`;
+        :`Building / Edificio ${building}${group?.title?" · "+group.title:" (General)"}`;
     }
     function sameMove(aBuilding,aDock,bBuilding,bDock){
       const ab=aBuilding==null?null:Number(aBuilding),bb=bBuilding==null?null:Number(bBuilding);
@@ -2187,7 +2196,7 @@ body{height:100dvh;overflow:hidden}
     function refreshCurrentMoveDisplay(d){
       const type=activeInstructionType(d);
       if(type){
-        const detail=type==="Move"?`Move to / Mover a ${formatMove(d.move_to_building,d.move_to_dock_number)}${d.move_to_group?" · "+d.move_to_group.title:""}`:instructionLabel(type,d.move_to_building,d.move_to_dock_number);
+        const detail=type==="Move"?`Move to / Mover a ${formatMove(d.move_to_building,d.move_to_dock_number,d.move_to_group)}${d.move_to_dock_number!=null&&d.move_to_group?" · "+d.move_to_group.title:""}`:instructionLabel(type,d.move_to_building,d.move_to_dock_number);
         currentMove.textContent=`Current request / Solicitud actual: ${detail}`;
         currentMove.classList.remove("hidden");clearMove.classList.remove("hidden");
       }else{
@@ -2432,9 +2441,10 @@ body{height:100dvh;overflow:hidden}
       }
     }
 
-    function historyMoveLabel(building,dockNo){
+    function historyMoveLabel(building,dockNo,group){
       if(!building)return "";
-      return dockNo!=null?`B${building} D${dockNumber(dockNo,building)}`:`B${building} (General)`;
+      const destination=dockNo!=null?`B${building} D${dockNumber(dockNo,building)}`:`B${building}`;
+      return destination+(group?.title?" · "+group.title:dockNo==null?" (General)":"");
     }
     function historyInstructionType(h,which){
       const explicit=h?.[`${which}_instruction_type`];
@@ -2445,7 +2455,7 @@ body{height:100dvh;overflow:hidden}
       const type=historyInstructionType(h,which);
       if(!type)return "";
       if(type==="Swap")return "Swap ↔ "+historyMoveLabel(h[which+"_move_to_building"],h[which+"_move_to_dock_number"]);
-      if(type==="Move")return `Move → ${historyMoveLabel(h[`${which}_move_to_building`],h[`${which}_move_to_dock_number`])}${h[`${which}_move_to_group`]?" · "+h[`${which}_move_to_group`].title:""}`;
+      if(type==="Move")return `Move → ${historyMoveLabel(h[`${which}_move_to_building`],h[`${which}_move_to_dock_number`],h[`${which}_move_to_group`])}`;
       return type;
     }
     function isInstructionAssignment(h){
@@ -2462,8 +2472,8 @@ body{height:100dvh;overflow:hidden}
       const fields=[
         `building ${h.building}`,`b${h.building}`,`dock ${dockNumber(h.dock_number,h.building)}`,`d${dockNumber(h.dock_number,h.building)}`,
         oldS,newS,oldCustom,newCustom,
-        historyMoveLabel(h.old_move_to_building,h.old_move_to_dock_number),
-        historyMoveLabel(h.new_move_to_building,h.new_move_to_dock_number),
+        historyMoveLabel(h.old_move_to_building,h.old_move_to_dock_number,h.old_move_to_group),
+        historyMoveLabel(h.new_move_to_building,h.new_move_to_dock_number,h.new_move_to_group),
         historyInstructionType(h,"old")||"",historyInstructionType(h,"new")||"",
         historyInstructionLabel(h,"old"),historyInstructionLabel(h,"new"),
         h.activity_status||"",h.changed_by_email||"",h.activity_status_changed_by_email||"",
@@ -2583,6 +2593,9 @@ body{height:100dvh;overflow:hidden}
       scrollToSearchMatch(0,"smooth");
     }
 
+    function isEmptyRequest(h){
+      return h.new_status==="Need An Empty"&&h.old_status!==h.new_status&&!isInstructionAssignment(h);
+    }
     function visibleHistory(items){
       const completions=items.filter(h=>h.activity_status==="Done"&&h.activity_status_changed_at).map(h=>({
         id:String(h.id),at:Date.parse(h.activity_status_changed_at),
@@ -2592,7 +2605,7 @@ body{height:100dvh;overflow:hidden}
       }));
       return items.filter(h=>{
         if(h.activity_status==="Done")return true;
-        if(isInstructionAssignment(h))return false;
+        if(isInstructionAssignment(h)||isEmptyRequest(h))return false;
         if((historyInstructionType(h,"old")||historyInstructionType(h,"new"))
           &&h.old_status===h.new_status&&h.old_custom_status_text===h.new_custom_status_text)return false;
         const at=Date.parse(h.changed_at),actor=h.changed_by||h.changed_by_email,dock=h.building+"|"+h.dock_number;
@@ -2616,10 +2629,11 @@ body{height:100dvh;overflow:hidden}
 
         if(!parts.length)parts.push("Updated");
         const requestAssignment=isInstructionAssignment(h);
-        const requestType=historyInstructionType(h,"new");
+        const requestType=isEmptyRequest(h)?"Need An Empty":historyInstructionType(h,"new");
+        if(requestType==="Need An Empty")parts.splice(0,parts.length,"Need An Empty");
         const sealCheck=requestAssignment&&requestType==="Seal Check";
         const completed=h.activity_status==="Done";
-        if(completed){parts.length=0;parts.push(safe((requestType||"Request")+" completed")+(requestType==="Move"||requestType==="Swap"?(requestType==="Swap"?" ↔ ":" → ")+safe(historyMoveLabel(h.new_move_to_building,h.new_move_to_dock_number))+(h.new_move_to_group?" · "+safe(h.new_move_to_group.title):""):""));}
+        if(completed){parts.length=0;parts.push(safe((requestType||"Request")+" completed")+(requestType==="Move"||requestType==="Swap"?(requestType==="Swap"?" ↔ ":" → ")+safe(historyMoveLabel(h.new_move_to_building,h.new_move_to_dock_number,h.new_move_to_group)):""));}
         const actionable=pending&&!sealCheck&&!completed&&access.can("respond_moves");
         const meta=ACTIVITY_META[h.activity_status],expanded=String(expandedActivityId??"")===String(h.id);
         const badge=meta?`<span class="activity-response ${meta.badge}">${safe(h.activity_status)}</span>`:"";
@@ -2638,7 +2652,7 @@ body{height:100dvh;overflow:hidden}
             ?'<div class="activity-hint">Complete Seal Check using the DONE button on the dock</div>'
             :"";
         return `<div class="activity-item ${actionable?"actionable":""}" data-activity-id="${h.id}" ${actionable?'tabindex="0" role="button"':''}>
-          <div class="activity-topline"><div class="activity-copy"><div><strong>Building ${h.building} Dock ${dockNumber(h.dock_number,h.building)}</strong>: ${parts.join(" · ")}</div>${completed?"":`<div class="time">Created: ${new Date(h.changed_at).toLocaleString()} · ${originalWho}</div>`}${responseLine}${hint}</div>${badge}</div>${controls}</div>`
+          <div class="activity-topline">${pending&&canReorderRequests()?'<button type="button" class="request-grip" aria-label="Reorder request with Up and Down arrow keys" title="Drag to reorder">↕</button>':""}<div class="activity-copy"><div><strong>Building ${h.building} Dock ${dockNumber(h.dock_number,h.building)}</strong>: ${parts.join(" · ")}</div>${completed?"":`<div class="time">Created: ${new Date(h.changed_at).toLocaleString()} · ${originalWho}</div>`}${responseLine}${hint}</div>${badge}</div>${controls}</div>`
       }).join("");
       if(!pending&&activitySearch.value.trim()&&historySearchIds.length&&historySearchIndex>=0){
         const id=historySearchIds[historySearchIndex];
@@ -2730,6 +2744,16 @@ body{height:100dvh;overflow:hidden}
       if(!access.can("respond_moves")||!ACTIVITY_META[status])return;
       const soundKey=historyId+"|"+status;pendingLocalActivitySounds.add(soundKey);
       try{
+        const pending=pendingRequests.find(row=>String(row.id)===historyId);
+        if(pending&&isEmptyRequest(pending)){
+          const {error}=await supabase.rpc("respond_empty_dock_request",{p_history_id:historyId,p_status:status});
+          if(error)throw error;
+          activityStatusCache.set(historyId,status);
+          pendingLocalActivitySounds.delete(soundKey);
+          const sound=activitySoundKind(status);if(sound)playSound(sound);
+          await Promise.all([loadDocks(),loadHistory(),loadActivityIndicators()]);
+          return;
+        }
         const {data:activity,error:readError}=await supabase.from("dock_history").select("id,dock_id,new_move_to_building,new_move_to_dock_number,new_move_to_group,new_instruction_type,activity_status").eq("id",historyId).single();if(readError)throw readError;
         if(status==="Done"&&String(activity.new_instruction_type||"Move")==="Move"&&activity.new_move_to_building!=null&&activity.new_move_to_dock_number==null&&activity.activity_status!=="Done"){pendingLocalActivitySounds.delete(soundKey);openMoveCompletionPicker(historyId,activity);return}
         if(!await confirmDownedTrailers("Update move activity to "+status,[activity.dock_id,...destinationDockIds(activity.new_move_to_building,activity.new_move_to_dock_number)])){pendingLocalActivitySounds.delete(soundKey);return}
@@ -2738,7 +2762,60 @@ body{height:100dvh;overflow:hidden}
         await Promise.all([loadDocks(),loadHistory(),loadActivityIndicators()]);
       }catch(error){pendingLocalActivitySounds.delete(soundKey);alert("Could not update activity: "+error.message)}
     }
+    async function saveRequestOrder(id,targetId,after){
+      const previous=pendingRequests.map(row=>String(row.id));
+      if(savingRequestOrder||id===targetId||!canReorderRequests()||!previous.includes(id)||!previous.includes(targetId))return;
+      const order=previous.filter(value=>value!==id);
+      order.splice(order.indexOf(targetId)+(after?1:0),0,id);
+      if(order.every((value,i)=>value===previous[i]))return;
+      const message=$("requestOrderMessage");
+      message.hidden=true;
+      savingRequestOrder=true;
+      requestFetchVersion++;
+      try{
+        const {error}=await supabase.rpc("reorder_dock_requests",{p_previous:previous,p_order:order});
+        if(error)throw error;
+        const byId=new Map(pendingRequests.map(row=>[String(row.id),row]));
+        pendingRequests=order.map(value=>byId.get(value));
+        renderRequests();
+      }catch(error){
+        message.textContent=error.message||"Could not reorder requests.";
+        message.hidden=false;
+      }finally{
+        savingRequestOrder=false;
+        await loadRequests().catch(console.error);
+        requestsList.querySelector(`[data-activity-id="${id}"] .request-grip`)?.focus({preventScroll:true});
+      }
+    }
+    requestsList.addEventListener("pointerdown",e=>{
+      const grip=e.target.closest(".request-grip");
+      if(!grip||e.button!==0||requestDrag||savingRequestOrder)return;
+      grip.setPointerCapture(e.pointerId);
+      requestDrag={pointer:e.pointerId,id:grip.closest("[data-activity-id]").dataset.activityId,target:null,after:false};
+    });
+    requestsList.addEventListener("pointermove",e=>{
+      if(requestDrag?.pointer!==e.pointerId)return;
+      requestDrag.target?.classList.remove("request-drop-before","request-drop-after");
+      const bounds=requestsList.getBoundingClientRect();
+      if(e.clientY<bounds.top+24)requestsList.scrollTop-=12;
+      else if(e.clientY>bounds.bottom-24)requestsList.scrollTop+=12;
+      const row=document.elementFromPoint(e.clientX,e.clientY)?.closest("[data-activity-id]");
+      requestDrag.target=row&&requestsList.contains(row)&&row.dataset.activityId!==requestDrag.id?row:null;
+      if(!requestDrag.target)return;
+      const rect=row.getBoundingClientRect();
+      requestDrag.after=e.clientY>rect.top+rect.height/2;
+      row.classList.add(requestDrag.after?"request-drop-after":"request-drop-before");
+    });
+    function finishRequestDrag(e){
+      if(requestDrag?.pointer!==e.pointerId)return;
+      const {id,target,after}=requestDrag;
+      requestDrag=null;
+      target?.classList.remove("request-drop-before","request-drop-after");
+      if(e.type==="pointerup"&&target)void saveRequestOrder(id,target.dataset.activityId,after);
+    }
+    for(const event of ["pointerup","pointercancel","lostpointercapture"])requestsList.addEventListener(event,finishRequestDrag);
     requestsList.addEventListener("click",e=>{
+      if(e.target.closest(".request-grip"))return;
       const statusBtn=e.target.closest("[data-activity-status]");
       if(statusBtn){e.preventDefault();e.stopPropagation();setActivityStatus(String(statusBtn.dataset.historyId),statusBtn.dataset.activityStatus);return}
 
@@ -2759,6 +2836,13 @@ body{height:100dvh;overflow:hidden}
       renderRequests();
     });
     requestsList.addEventListener("keydown",e=>{
+      if(e.target.matches(".request-grip")&&(e.key==="ArrowUp"||e.key==="ArrowDown")){
+        e.preventDefault();
+        const row=e.target.closest("[data-activity-id]"),after=e.key==="ArrowDown";
+        const target=after?row.nextElementSibling:row.previousElementSibling;
+        if(target?.dataset.activityId)void saveRequestOrder(row.dataset.activityId,target.dataset.activityId,after);
+        return;
+      }
       if((e.key==="Enter"||e.key===" ")&&e.target.matches(".activity-item.actionable")){e.preventDefault();const id=String(e.target.dataset.activityId);expandedActivityId=String(expandedActivityId??"")===id?null:id;renderRequests()}
     });
     function renderChangedDockRows(changed){
