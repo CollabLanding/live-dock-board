@@ -482,7 +482,10 @@ body{height:100dvh;overflow:hidden}
   grid-template-columns:minmax(0,1fr);
 }
 #boardScreen[data-yard-role="Driver"] .dock-activity-stack {
-  height:clamp(300px,36vh,320px);
+  display:none;
+}
+#boardScreen[data-yard-role="Driver"] :is(#dockRequestsPanel,#dockRecentPanel) .activity-list {
+  max-height:min(36vh,320px);
 }
 #boardScreen[data-yard-role="Driver"] .site-map {
   grid-template-columns:minmax(0,1fr);
@@ -525,7 +528,7 @@ body{height:100dvh;overflow:hidden}
 }
 
 /* Keep requests directly above the map in Driver view. */
-#boardScreen[data-yard-role="Driver"] .board-main > .dock-activity-stack {
+#boardScreen[data-yard-role="Driver"] .board-main > #dockRequestsPanel {
   min-width:0;
   margin-bottom:10px;
 }
@@ -623,12 +626,12 @@ body{height:100dvh;overflow:hidden}
     <section id="summaryCards" class="summary-grid"></section>
 
     <div class="yard-workspace">
-      <div class="dock-history-panel dock-activity-stack">
-      <section class="panel" aria-labelledby="requestsTitle">
+      <div class="dock-activity-stack">
+      <section id="dockRequestsPanel" class="panel dock-history-panel" aria-labelledby="requestsTitle">
         <div class="section-heading"><h2 id="requestsTitle">Requests</h2></div>
         <div id="requestsList" class="activity-list"></div>
       </section>
-      <section class="panel" aria-labelledby="recentActivityTitle">
+      <section id="dockRecentPanel" class="panel dock-history-panel" aria-labelledby="recentActivityTitle">
         <div class="section-heading activity-heading">
           <div class="activity-title-row">
             <h2 id="recentActivityTitle">Recent Activity</h2>
@@ -947,17 +950,19 @@ body{height:100dvh;overflow:hidden}
     const setConnection=(text,mode="")=>{connectionBadge.textContent=text;connectionBadge.className="connection-badge"+(mode?` ${mode}`:"")};
     const siteMap=boardScreen.querySelector(".site-map");
     const yardWorkspace=boardScreen.querySelector(".yard-workspace");
-    const recentActivityPanel=yardWorkspace?.querySelector(".dock-history-panel");
-    function placeRecentActivity(){
-      if(!siteMap||!recentActivityPanel)return;
+    const activityStack=yardWorkspace?.querySelector(".dock-activity-stack");
+    const requestsPanel=$("dockRequestsPanel"),recentActivityPanel=$("dockRecentPanel");
+    function placeActivityPanels(){
+      if(!siteMap||!activityStack||!requestsPanel||!recentActivityPanel)return;
       if(boardScreen.dataset.yardRole==="Driver"){
-        if(recentActivityPanel.nextElementSibling!==siteMap)siteMap.before(recentActivityPanel);
-      }else if(recentActivityPanel.parentElement!==yardWorkspace){
-        yardWorkspace.prepend(recentActivityPanel);
+        if(requestsPanel.nextElementSibling!==siteMap)siteMap.before(requestsPanel);
+        if(yardWorkspace.lastElementChild!==recentActivityPanel)yardWorkspace.append(recentActivityPanel);
+      }else if(requestsPanel.parentElement!==activityStack||recentActivityPanel.parentElement!==activityStack){
+        activityStack.append(requestsPanel,recentActivityPanel);
       }
     }
 
-    const showLogin=()=>{pendingRequests=[];requestFetchVersion++;renderRequests();delete boardScreen.dataset.yardRole;placeRecentActivity();chatTyping.stop();$("authLoading").classList.add("hidden");loginScreen.classList.remove("hidden");boardScreen.classList.add("hidden")};
+    const showLogin=()=>{pendingRequests=[];requestFetchVersion++;renderRequests();delete boardScreen.dataset.yardRole;placeActivityPanels();chatTyping.stop();$("authLoading").classList.add("hidden");loginScreen.classList.remove("hidden");boardScreen.classList.add("hidden")};
     const showBoard=()=>{boardScreen.classList.remove("yard-loading");$("authLoading").classList.add("hidden");loginScreen.classList.add("hidden");boardScreen.classList.remove("hidden")};
 
     function applyTheme(theme,save=true){
@@ -2820,7 +2825,7 @@ body{height:100dvh;overflow:hidden}
       chatChannel=supabase.channel("trailer-chat-live").on("postgres_changes",{event:"INSERT",schema:"public",table:"chat_messages"},handleChatRealtime).subscribe();
       subscribePresence();
     }
-    async function init(user){currentUser=user;userEmail.dataset.accountEmail=user.email||"";userEmail.textContent=(user.email||"").split("@")[0];setConnection("");try{await access.refresh();boardScreen.dataset.yardRole=access.role||"";placeRecentActivity();await chatTyping.start(user);await Promise.all([loadDocks(),loadHistory(true),loadActivityIndicators(),loadChat(),loadTrailerActivity(),loadTrailerCatalog(),loadDockGroups()]);showBoard();void loadYardTransfers();seedExistingMoveWarnings();subscribeRealtime();checkMoveWarnings();startMoveFadeTimer()}catch(err){setConnection("Connection issue","offline");if(boardScreen.classList.contains("hidden"))showLogin();alert("Could not load trailer board: "+err.message)}}
+    async function init(user){currentUser=user;userEmail.dataset.accountEmail=user.email||"";userEmail.textContent=(user.email||"").split("@")[0];setConnection("");try{await access.refresh();boardScreen.dataset.yardRole=access.role||"";placeActivityPanels();await chatTyping.start(user);await Promise.all([loadDocks(),loadHistory(true),loadActivityIndicators(),loadChat(),loadTrailerActivity(),loadTrailerCatalog(),loadDockGroups()]);showBoard();void loadYardTransfers();seedExistingMoveWarnings();subscribeRealtime();checkMoveWarnings();startMoveFadeTimer()}catch(err){setConnection("Connection issue","offline");if(boardScreen.classList.contains("hidden"))showLogin();alert("Could not load trailer board: "+err.message)}}
 
     loginForm.addEventListener("submit",async e=>{
       e.preventDefault();unlockAudio();loginMessage.className="message";loginMessage.textContent="Signing in…";
