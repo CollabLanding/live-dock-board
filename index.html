@@ -546,10 +546,10 @@ body{height:100dvh;overflow:hidden}
 html[data-theme="dark"] #requestsList .request-insert-before::before,html[data-theme="dark"] #requestsList .request-insert-after::after{background:#69a8d2}
 html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba(29,58,77,.94)}
 .building-picker{grid-template-columns:repeat(3,minmax(0,1fr))}
-.dock-button:not(.has-outbound) .dock-outbound,
-#statusToggle.has-outbound .status-heading-default,
-#statusToggle:not(.has-outbound) #dockOutboundPlan{display:none}
-.dock-outbound,#dockOutboundPlan{white-space:pre-line;overflow-wrap:anywhere}
+.dock-button:not(.has-transfer-plan) .dock-transfer-label,
+#statusToggle.has-transfer-plan .status-heading-default,
+#statusToggle:not(.has-transfer-plan) #dockTransferPlan{display:none}
+.dock-transfer-label,#dockTransferPlan{white-space:pre-line;overflow-wrap:anywhere}
 #yardTransferActivity{max-height:180px;overflow:auto;margin-bottom:6px}
 #yardTransferActivity .activity-item{padding-block:5px}
 </style>
@@ -711,7 +711,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
     <div class="modal-body">
       <p id="dockDownedWarning" class="downed-warning" hidden></p>
       <div class="action-choice">
-        <div id="statusToggle" class="action-heading"><span class="status-heading-default">Update Status / Actualizar estado</span><span id="dockOutboundPlan" data-no-translate></span></div>
+        <div id="statusToggle" class="action-heading"><span class="status-heading-default">Update Status / Actualizar estado</span><span id="dockTransferPlan" data-no-translate></span></div>
         <div id="statusPanel" class="action-panel">
           <div class="status-select-row">
             <div>
@@ -1206,33 +1206,47 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
     }
 
 
-    let yardTransferRows=[];
-    function plannedOutbound(dockId){
-      return yardTransferRows.filter(row=>row.state==="planned"&&String(row.dock_id)===String(dockId));
+    let yardTransferRows=[],inboundTransferRows=[];
+    function dockTransferPlans(dockId){
+      const matches=row=>String(row.dock_id)===String(dockId);
+      return {
+        inbound:inboundTransferRows.filter(matches),
+        outbound:yardTransferRows.filter(row=>row.state==="planned"&&matches(row))
+      };
     }
-    function renderDockOutbound(button,dockId){
-      const hasOutbound=plannedOutbound(dockId).length>0;
-      button.classList.toggle("has-outbound",hasOutbound);
-      const label=button.dataset.dockLabel;
-      button.setAttribute("aria-label",label.replace("[status]",()=>button.dataset.dockStatus+(hasOutbound?" Outbound":"")));
+    function renderDockTransfer(button,dockId){
+      const {inbound,outbound}=dockTransferPlans(dockId);
+      const directions=[inbound.length?"Inbound":"",outbound.length?"Outbound":""].filter(Boolean).join(" · ");
+      button.classList.toggle("has-transfer-plan",Boolean(directions));
+      button.querySelector(".dock-transfer-label").textContent=directions?" "+directions:"";
+      button.setAttribute("aria-label",button.dataset.dockLabel.replace("[status]",()=>button.dataset.dockStatus+(directions?" "+directions:"")));
     }
-    function renderOutboundPlan(dockId){
-      const plans=plannedOutbound(dockId);
-      statusToggle.classList.toggle("has-outbound",plans.length>0);
-      $("dockOutboundPlan").textContent=plans.map(row=>[
+    function renderDockTransferPlan(dockId){
+      const {inbound,outbound}=dockTransferPlans(dockId);
+      statusToggle.classList.toggle("has-transfer-plan",Boolean(inbound.length||outbound.length));
+      const inboundPlans=inbound.map(row=>[
+        "Inbound · Move #"+(row.move_number??"—"),
+        (row.origin||"Origin unconfirmed")+" → "+(row.destination||"Destination unconfirmed"),
+        [row.transfer_status,row.driver].filter(Boolean).join(" · ")
+      ].filter(Boolean).join("\n"));
+      const outboundPlans=outbound.map(row=>[
         "Outbound · Move #"+(row.move_number??"—"),
         (row.trailer_number||"Trailer unconfirmed")+" → "+(row.destination||"Destination unconfirmed"),
         row.driver
-      ].filter(Boolean).join("\n")).join("\n\n");
+      ].filter(Boolean).join("\n"));
+      $("dockTransferPlan").textContent=[...inboundPlans,...outboundPlans].join("\n\n");
     }
     async function loadYardTransfers(){
       const user=currentUser;
       if(!user||!access.can("view_board")&&!access.can("view_activity"))return;
-      const {data,error}=await supabase.rpc("get_yard_transfer_trailers");
-      if(error||currentUser!==user)return;
-      yardTransferRows=data||[];
-      document.querySelectorAll(".dock-button[data-dock-id]").forEach(button=>renderDockOutbound(button,button.dataset.dockId));
-      if(selectedDockId)renderOutboundPlan(selectedDockId);
+      const [outbound,inbound]=await Promise.all([
+        supabase.rpc("get_yard_transfer_trailers"),supabase.rpc("get_yard_inbound_transfers")
+      ]);
+      if(currentUser!==user)return;
+      if(!outbound.error)yardTransferRows=outbound.data||[];
+      if(!inbound.error)inboundTransferRows=inbound.data||[];
+      document.querySelectorAll(".dock-button[data-dock-id]").forEach(button=>renderDockTransfer(button,button.dataset.dockId));
+      if(selectedDockId)renderDockTransferPlan(selectedDockId);
       const activity=$("yardTransferActivity");
       const entries=yardTransferRows.filter(row=>row.state!=="planned").slice(0,20);
       const status={review:"Departure needs review · dock left as-is",departed:"Departed",arrived:"Arrived",
@@ -2083,10 +2097,10 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
         const moveAge=moveAgeStyle(d);
         if(moveAge){b.classList.add("move-aging");b.style.background=moveAge.background}
         const flag=indicator?`<span class="dock-activity-flag ${indicator.flag}" title="${safe(indicator.status)}" aria-label="${safe(indicator.status)}"></span>`:"";
-        b.innerHTML=`${flag}<div class="dock-number">${dockNumber(d.dock_number,d.building)}</div><div class="dock-status ${st==="Custom"?"custom-label":""}"><span class="dock-status-default">${safe(statusDisplay)}</span><span class="dock-outbound" data-no-translate> Outbound</span></div>${moveLabel(d)?`<div class="dock-move">${safe(moveLabel(d))}</div>`:""}`;
+        b.innerHTML=`${flag}<div class="dock-number">${dockNumber(d.dock_number,d.building)}</div><div class="dock-status ${st==="Custom"?"custom-label":""}"><span class="dock-status-default">${safe(statusDisplay)}</span><span class="dock-transfer-label" data-no-translate></span></div>${moveLabel(d)?`<div class="dock-move">${safe(moveLabel(d))}</div>`:""}`;
         b.dataset.dockStatus=statusDisplay;
         b.dataset.dockLabel=`Building ${d.building}, dock ${dockNumber(d.dock_number,d.building)}, [status]${moveLabel(d)?", "+moveLabel(d)+(moveAge?`, timer ${moveAge.paused?"paused at ":""}${Math.floor(moveAge.minutes)} minutes`:""):""}${indicator?", activity "+indicator.status:""}`;
-        renderDockOutbound(b,d.id);
+        renderDockTransfer(b,d.id);
 
         b.addEventListener("pointerdown",e=>{
           // Drag-select is intentionally mouse-only so touch users keep normal
@@ -2269,7 +2283,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
       const currentInstructionType=activeInstructionType(d);
       pendingMove={type:currentInstructionType,building:d.move_to_building==null?null:Number(d.move_to_building),dock:d.move_to_dock_number==null?null:Number(d.move_to_dock_number),group:d.move_to_group||null,changed:false,clear:false};
       actionTitle.textContent=`B: ${d.building} D:${dockNumber(d.dock_number,d.building)}`;
-      renderOutboundPlan(id);
+      renderDockTransferPlan(id);
 
       statusSelect.value=initialStatus;
       renderStatusChoices();
@@ -3020,7 +3034,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
       try{if(presenceChannel)await presenceChannel.untrack()}catch(_err){}
       for(const channel of [dockChannel,historyChannel,chatChannel,presenceChannel,trailerActivityChannel,trailerCatalogChannel]){if(channel)supabase.removeChannel(channel)}
       dockChannel=null;historyChannel=null;chatChannel=null;presenceChannel=null;trailerActivityChannel=null;trailerCatalogChannel=null;clearTimeout(trailerCatalogTimer);clearTimeout(trailerActivityTimer);trailerActivityLoadVersion++;
-      window.DockVoice?.disconnect();await supabase.auth.signOut();groupLoadVersion++;dockGroups=[];if(groupChannel){await supabase.removeChannel(groupChannel);groupChannel=null}currentUser=null;yardTransferRows=[];$("yardTransferActivity").replaceChildren();docks.clear();activityIndicators.clear();activityStatusCache.clear();activityIndicatorRows=[];chatMessages=[];warnedMoveKeys.clear();remindedMoveKeys.clear();pendingLocalActivitySounds.clear();pendingSealCompletionDockIds.clear();
+      window.DockVoice?.disconnect();await supabase.auth.signOut();groupLoadVersion++;dockGroups=[];if(groupChannel){await supabase.removeChannel(groupChannel);groupChannel=null}currentUser=null;yardTransferRows=[];inboundTransferRows=[];$("yardTransferActivity").replaceChildren();docks.clear();activityIndicators.clear();activityStatusCache.clear();activityIndicatorRows=[];chatMessages=[];warnedMoveKeys.clear();remindedMoveKeys.clear();pendingLocalActivitySounds.clear();pendingSealCompletionDockIds.clear();
       activeUsersCount.textContent="0";activeUsersList.innerHTML='<div class="active-empty">Not signed in</div>';renderChat();
       if(doneExpiryTimer)clearTimeout(doneExpiryTimer);if(moveFadeTimer)clearInterval(moveFadeTimer);moveFadeTimer=null;showLogin()
     });
