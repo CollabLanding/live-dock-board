@@ -1,6 +1,14 @@
 <!doctype html>
 <html lang="en">
 <head>
+<script>
+(()=>{
+ const query=new URLSearchParams(location.search),hash=new URLSearchParams(location.hash.slice(1));
+ if(query.get("type")==="recovery"||hash.get("type")==="recovery"||query.get("error_code")==="otp_expired"||hash.get("error_code")==="otp_expired"){
+  location.replace("password.html"+location.search+location.hash);
+ }
+})();
+</script>
 <script src="dock-labels.js?v=20261023-walls"></script>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -566,6 +574,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
         <label>Password<input id="password" type="password" autocomplete="current-password" required></label>
         <label class="remember-row"><input id="staySignedIn" type="checkbox"><span class="remember-copy"><span>Stay signed in on this device</span><small>Keeps you signed in until you sign out or your account access is revoked.</small></span></label>
         <button class="primary" type="submit">Sign in</button>
+        <button id="forgotPassword" class="secondary" type="button">Forgot password?</button>
         <div id="loginMessage" class="message" aria-live="polite"></div>
       </form>
     </div>
@@ -2955,6 +2964,26 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
     }
     async function init(user){currentUser=user;userEmail.dataset.accountEmail=user.email||"";userEmail.textContent=(user.email||"").split("@")[0];setConnection("");try{await access.refresh();boardScreen.dataset.yardRole=access.role||"";placeActivityPanels();await chatTyping.start(user);await Promise.all([loadDocks(),loadHistory(true),loadActivityIndicators(),loadChat(),loadTrailerActivity(),loadTrailerCatalog(),loadDockGroups()]);showBoard();void loadYardTransfers();seedExistingMoveWarnings();subscribeRealtime();checkMoveWarnings();startMoveFadeTimer()}catch(err){setConnection("Connection issue","offline");if(boardScreen.classList.contains("hidden"))showLogin();alert("Could not load trailer board: "+err.message)}}
 
+    const recoveryButton=document.getElementById("forgotPassword");
+    recoveryButton.addEventListener("click",async()=>{
+      const field=document.getElementById("email"),message=document.getElementById("loginMessage");
+      message.textContent="";
+      if(!field.reportValidity()){field.focus();return;}
+      
+      recoveryButton.disabled=true;
+      message.textContent="Requesting password reset…";
+      try{
+        const {error}=await supabase.auth.resetPasswordForEmail(field.value.trim(),{
+          redirectTo:new URL("password.html",location.href).href
+        });
+        if(error)throw error;
+        message.textContent="If an account exists for that email, you’ll receive a password reset link.";
+      }catch{
+        message.textContent="Could not request a password reset. Try again in a few minutes.";
+      }finally{
+        recoveryButton.disabled=false;
+      }
+    });
     loginForm.addEventListener("submit",async e=>{
       e.preventDefault();unlockAudio();loginMessage.className="message";loginMessage.textContent="Signing in…";
       const {data,error}=await supabase.auth.signInWithPassword({email:email.value.trim(),password:password.value});
