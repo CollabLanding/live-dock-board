@@ -1310,7 +1310,7 @@ body{height:100dvh;overflow:hidden}
     const requestsList=$("requestsList");
     let pendingRequests=[],requestFetchVersion=0,historyRefreshQueued=false;
     let requestDrag=null,savingRequestOrder=false;
-    const canReorderRequests=()=>access.can("view_activity")&&["request_moves","respond_moves","update_status"].some(permission=>access.can(permission));
+    const canReorderRequests=()=>access.can("view_activity")&&access.can("reorder_requests");
     async function loadRequests(){
       const user=currentUser,version=++requestFetchVersion;
       if(!user||requestDrag||savingRequestOrder||!access.can("view_activity"))return;
