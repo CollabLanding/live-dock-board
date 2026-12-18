@@ -537,6 +537,13 @@ body{height:100dvh;overflow:hidden}
 .request-grip-icon{width:15px;height:2px;background:currentColor;box-shadow:0 -5px currentColor,0 5px currentColor}
 .request-grip:active{cursor:grabbing}
 .request-drag-ghost{position:fixed;top:0;left:0;z-index:10000;margin:0;box-sizing:border-box;pointer-events:none;opacity:.8;border:2px dashed #2f78a8;background:rgba(218,236,248,.94);box-shadow:0 6px 18px rgba(0,0,0,.2)}
+#requestsList :is(.request-insert-before,.request-insert-after){position:relative}
+#requestsList .request-insert-before::before,#requestsList .request-insert-after::after{content:"";position:absolute;left:2px;right:2px;height:2px;border-radius:2px;background:#2f78a8;pointer-events:none}
+#requestsList .request-insert-before::before{top:-6px}
+#requestsList .request-insert-after::after{bottom:-6px}
+#requestsList .request-insert-before:first-child::before{top:0}
+#requestsList .request-insert-after:last-child::after{bottom:0}
+html[data-theme="dark"] #requestsList .request-insert-before::before,html[data-theme="dark"] #requestsList .request-insert-after::after{background:#69a8d2}
 html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba(29,58,77,.94)}
 .building-picker{grid-template-columns:repeat(3,minmax(0,1fr))}
 .dock-button:not(.has-outbound) .dock-outbound,
@@ -2813,18 +2820,27 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
       const bounds=requestsList.getBoundingClientRect();
       if(e.clientY<bounds.top+24)requestsList.scrollTop-=12;
       else if(e.clientY>bounds.bottom-24)requestsList.scrollTop+=12;
-      const row=document.elementFromPoint(e.clientX,e.clientY)?.closest("[data-activity-id]");
-      requestDrag.target=row&&requestsList.contains(row)&&row.dataset.activityId!==requestDrag.id?row:null;
-      if(requestDrag.target){
-        const rect=row.getBoundingClientRect();
-        requestDrag.after=e.clientY>rect.top+rect.height/2;
+      const hit=document.elementFromPoint(e.clientX,e.clientY);
+      let row=hit?.closest("[data-activity-id]");
+      if(!row&&hit&&requestsList.contains(hit)){
+        row=[...requestsList.children].find(item=>item.dataset.activityId&&item.getBoundingClientRect().bottom>=e.clientY)
+          ||requestsList.lastElementChild;
       }
+      const target=row?.dataset.activityId&&requestsList.contains(row)&&row.dataset.activityId!==requestDrag.id?row:null;
+      const rect=target?.getBoundingClientRect();
+      const after=Boolean(rect&&e.clientY>rect.top+rect.height/2);
+      if(requestDrag.target===target&&requestDrag.after===after)return;
+      requestDrag.target?.classList.remove("request-insert-before","request-insert-after");
+      requestDrag.target=target;
+      requestDrag.after=after;
+      target?.classList.add(after?"request-insert-after":"request-insert-before");
     });
     function finishRequestDrag(e){
       if(requestDrag?.pointer!==e.pointerId)return;
       const {id,target,after,preview}=requestDrag;
       requestDrag=null;
       preview.remove();
+      target?.classList.remove("request-insert-before","request-insert-after");
       if(e.type==="pointerup"&&target)void saveRequestOrder(id,target.dataset.activityId,after);
     }
     for(const event of ["pointerup","pointercancel","lostpointercapture"])requestsList.addEventListener(event,finishRequestDrag);
