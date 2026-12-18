@@ -440,7 +440,10 @@ body{height:100dvh;overflow:hidden}
 .yard-workspace .dock-history-panel .activity-search{flex:1;min-width:0}
 .yard-workspace .dock-history-panel .activity-list{flex:1;min-height:0;max-height:none}
 .yard-workspace{display:grid;grid-template-columns:minmax(0,1fr) 290px minmax(0,1fr) 478px;align-items:stretch;gap:12px}
-.yard-workspace>.dock-history-panel{display:flex;flex-direction:column;contain:size;min-height:240px}
+.dock-activity-stack{display:grid;grid-template-rows:repeat(2,minmax(0,1fr));gap:8px;min-width:0;min-height:300px}
+.yard-workspace>.dock-activity-stack{contain:size}
+.dock-activity-stack>.panel{display:flex;flex-direction:column;margin:0;min-height:0;min-width:0}
+.dock-activity-stack .activity-list{flex:1;min-height:0;max-height:none;overflow:auto}
 .yard-workspace>.panel,.yard-trailer-panels>.panel{min-width:0;margin-bottom:0}
 .yard-trailer-panels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;min-width:0}
 .yard-trailer-panels:not(:has(>.panel:not([data-dock-denied="true"]))){display:none}
@@ -478,9 +481,8 @@ body{height:100dvh;overflow:hidden}
 #boardScreen[data-yard-role="Driver"] .yard-workspace {
   grid-template-columns:minmax(0,1fr);
 }
-#boardScreen[data-yard-role="Driver"] .dock-history-panel .activity-list {
-  flex:0 1 auto;
-  max-height:min(36vh,320px);
+#boardScreen[data-yard-role="Driver"] .dock-activity-stack {
+  height:clamp(300px,36vh,320px);
 }
 #boardScreen[data-yard-role="Driver"] .site-map {
   grid-template-columns:minmax(0,1fr);
@@ -523,9 +525,7 @@ body{height:100dvh;overflow:hidden}
 }
 
 /* Keep requests directly above the map in Driver view. */
-#boardScreen[data-yard-role="Driver"] .board-main > .dock-history-panel {
-  display:flex;
-  flex-direction:column;
+#boardScreen[data-yard-role="Driver"] .board-main > .dock-activity-stack {
   min-width:0;
   margin-bottom:10px;
 }
@@ -623,10 +623,15 @@ body{height:100dvh;overflow:hidden}
     <section id="summaryCards" class="summary-grid"></section>
 
     <div class="yard-workspace">
-      <section class="panel dock-history-panel">
+      <div class="dock-history-panel dock-activity-stack">
+      <section class="panel" aria-labelledby="requestsTitle">
+        <div class="section-heading"><h2 id="requestsTitle">Requests</h2></div>
+        <div id="requestsList" class="activity-list"></div>
+      </section>
+      <section class="panel" aria-labelledby="recentActivityTitle">
         <div class="section-heading activity-heading">
           <div class="activity-title-row">
-            <h2>Recent Activity</h2>
+            <h2 id="recentActivityTitle">Recent Activity</h2>
             <div class="activity-search-wrap">
               <input id="activitySearch" class="activity-search" type="search" placeholder="Search activity…" autocomplete="off" aria-label="Search recent activity">
               <span id="activitySearchCount" class="activity-search-count"></span>
@@ -636,6 +641,7 @@ body{height:100dvh;overflow:hidden}
         </div>
         <div id="historyList" class="activity-list"></div>
       </section>
+      </div>
 
       <section class="panel trailer-history-panel" aria-labelledby="trailerActivityTitle">
         <div class="section-heading"><div><h2 id="trailerActivityTitle">Trailer Activity</h2></div></div>
@@ -951,7 +957,7 @@ body{height:100dvh;overflow:hidden}
       }
     }
 
-    const showLogin=()=>{delete boardScreen.dataset.yardRole;placeRecentActivity();chatTyping.stop();$("authLoading").classList.add("hidden");loginScreen.classList.remove("hidden");boardScreen.classList.add("hidden")};
+    const showLogin=()=>{pendingRequests=[];requestFetchVersion++;renderRequests();delete boardScreen.dataset.yardRole;placeRecentActivity();chatTyping.stop();$("authLoading").classList.add("hidden");loginScreen.classList.remove("hidden");boardScreen.classList.add("hidden")};
     const showBoard=()=>{boardScreen.classList.remove("yard-loading");$("authLoading").classList.add("hidden");loginScreen.classList.add("hidden");boardScreen.classList.remove("hidden")};
 
     function applyTheme(theme,save=true){
@@ -1290,8 +1296,24 @@ body{height:100dvh;overflow:hidden}
       if(error)return true;
       return Boolean(data&&data.length);
     }
+    const requestsList=$("requestsList");
+    let pendingRequests=[],requestFetchVersion=0,historyRefreshQueued=false;
+    async function loadRequests(){
+      const user=currentUser,version=++requestFetchVersion;
+      if(!user||!access.can("view_activity"))return;
+      const {data,error}=await supabase.rpc("get_pending_dock_requests");
+      if(version!==requestFetchVersion||user!==currentUser)return;
+      if(error){
+        if(!pendingRequests.length)requestsList.innerHTML='<div class="activity-empty">Could not load requests.</div>';
+        console.error(error);return;
+      }
+      pendingRequests=data||[];
+      for(const row of pendingRequests)activityStatusCache.set(row.id,row.activity_status||null);
+      renderRequests();
+    }
     async function loadHistory(reset=false){
-      if(historyLoading)return;
+      if(historyLoading){historyRefreshQueued=true;return}
+      const requests=loadRequests();
       historyLoading=true;
       try{
         if(reset||historyAnchorMs==null){
@@ -1305,7 +1327,10 @@ body{height:100dvh;overflow:hidden}
         const startMs=historyAnchorMs-(historyLoadedWindows*HISTORY_WINDOW_MS);
         const data=await fetchHistoryRange(startMs,historyAnchorMs);
         const previousMatchId=historySearchIndex>=0?historySearchIds[historySearchIndex]:null;
-        historyItems=visibleHistory(data);
+        historyItems=visibleHistory(data).sort((a,b)=>{
+          const at=row=>Date.parse((row.activity_status==="Done"&&row.activity_status_changed_at)||row.changed_at);
+          return at(b)-at(a)||Number(b.id)-Number(a.id);
+        });
         for(const h of historyItems)activityStatusCache.set(h.id,h.activity_status||null);
         historyHasMore=await checkOlderHistory(startMs);
         historyRangeNote.textContent=`Last ${historyLoadedWindows*12} hours loaded${historyHasMore?" · scroll to the bottom for the previous 12 hours":""}`;
@@ -1327,7 +1352,9 @@ body{height:100dvh;overflow:hidden}
           collectSearchMatches();
         }
       }finally{
+        await requests;
         historyLoading=false;
+        if(historyRefreshQueued){historyRefreshQueued=false;void loadHistory().catch(console.error)}
       }
     }
     async function loadPreviousHistoryWindow(){
@@ -1422,9 +1449,7 @@ body{height:100dvh;overflow:hidden}
         if(!key||d.move_timer_paused_at||elapsed==null||elapsed<MOVE_FADE_MS)continue;
 
         // If nobody has changed the workflow status before the timer expires,
-        // the server bumps the original request's activity_last_at so it moves
-        // back to the top of Recent Activity. The RPC is idempotent, so even
-        // if multiple users are online only one bump is recorded.
+        // keep the existing reminder timestamp for older board sessions.
         bumpExpiredMoveActivity(d,key);
 
         if(!warnedMoveKeys.has(key)){
@@ -2562,13 +2587,16 @@ body{height:100dvh;overflow:hidden}
       }));
       return items.filter(h=>{
         if(h.activity_status==="Done")return true;
+        if(isInstructionAssignment(h))return false;
+        if((historyInstructionType(h,"old")||historyInstructionType(h,"new"))
+          &&h.old_status===h.new_status&&h.old_custom_status_text===h.new_custom_status_text)return false;
         const at=Date.parse(h.changed_at),actor=h.changed_by||h.changed_by_email,dock=h.building+"|"+h.dock_number;
         return !completions.some(done=>done.id!==String(h.id)&&done.actor&&actor===done.actor&&at===done.at&&(dock===done.source||dock===done.destination));
       });
     }
-    function renderHistory(items){
-      if(!items.length){historyList.innerHTML='<div class="activity-empty">No activity yet.</div>';return}
-      historyList.innerHTML=items.map(h=>{
+    function renderActivityRows(items,list,pending=false){
+      if(!items.length){list.innerHTML='<div class="activity-empty">'+(pending?"No pending requests.":"No activity yet.")+'</div>';return}
+      list.innerHTML=items.map(h=>{
         const parts=[];const oldS=normalizedStatus(h.old_status),newS=normalizedStatus(h.new_status);
         const oldCustom=String(h.old_custom_status_text||""),newCustom=String(h.new_custom_status_text||"");
         const oldStatusLabel=oldS==="Custom"?(oldCustom||"CUSTOM"):(STATUS_META[oldS]?.short||oldS);
@@ -2579,7 +2607,6 @@ body{height:100dvh;overflow:hidden}
         const newInstruction=historyInstructionLabel(h,"new");
         if(oldInstruction!==newInstruction){
           if(newInstruction)parts.push(safe(newInstruction));
-          else if(oldInstruction)parts.push(`${safe(historyInstructionType(h,"old")||"Request")} cleared`);
         }
 
         if(!parts.length)parts.push("Updated");
@@ -2588,7 +2615,7 @@ body{height:100dvh;overflow:hidden}
         const sealCheck=requestAssignment&&requestType==="Seal Check";
         const completed=h.activity_status==="Done";
         if(completed){parts.length=0;parts.push(safe((requestType||"Request")+" completed")+(requestType==="Move"||requestType==="Swap"?(requestType==="Swap"?" ↔ ":" → ")+safe(historyMoveLabel(h.new_move_to_building,h.new_move_to_dock_number))+(h.new_move_to_group?" · "+safe(h.new_move_to_group.title):""):""));}
-        const actionable=requestAssignment&&!sealCheck&&!completed&&access.can("respond_moves");
+        const actionable=pending&&!sealCheck&&!completed&&access.can("respond_moves");
         const meta=ACTIVITY_META[h.activity_status],expanded=String(expandedActivityId??"")===String(h.id);
         const badge=meta?`<span class="activity-response ${meta.badge}">${safe(h.activity_status)}</span>`:"";
         const controls=actionable?`<div class="activity-controls ${expanded?"":"hidden"}" data-controls-for="${h.id}">
@@ -2608,12 +2635,14 @@ body{height:100dvh;overflow:hidden}
         return `<div class="activity-item ${actionable?"actionable":""}" data-activity-id="${h.id}" ${actionable?'tabindex="0" role="button"':''}>
           <div class="activity-topline"><div class="activity-copy"><div><strong>Building ${h.building} Dock ${dockNumber(h.dock_number,h.building)}</strong>: ${parts.join(" · ")}</div>${completed?"":`<div class="time">Created: ${new Date(h.changed_at).toLocaleString()} · ${originalWho}</div>`}${responseLine}${hint}</div>${badge}</div>${controls}</div>`
       }).join("");
-      if(activitySearch.value.trim()&&historySearchIds.length&&historySearchIndex>=0){
+      if(!pending&&activitySearch.value.trim()&&historySearchIds.length&&historySearchIndex>=0){
         const id=historySearchIds[historySearchIndex];
         const el=historyList.querySelector(`[data-activity-id="${id}"]`);
         if(el)el.classList.add("search-match");
       }
     }
+    function renderHistory(items){renderActivityRows(items,historyList)}
+    function renderRequests(){renderActivityRows(pendingRequests,requestsList,true)}
     function isHistoryIdTypeMismatch(error){
       const message=String(error?.message||"");
       return error?.code==="22P02"&&/bigint/i.test(message);
@@ -2704,7 +2733,7 @@ body{height:100dvh;overflow:hidden}
         await Promise.all([loadDocks(),loadHistory(),loadActivityIndicators()]);
       }catch(error){pendingLocalActivitySounds.delete(soundKey);alert("Could not update activity: "+error.message)}
     }
-    historyList.addEventListener("click",e=>{
+    requestsList.addEventListener("click",e=>{
       const statusBtn=e.target.closest("[data-activity-status]");
       if(statusBtn){e.preventDefault();e.stopPropagation();setActivityStatus(String(statusBtn.dataset.historyId),statusBtn.dataset.activityStatus);return}
 
@@ -2714,7 +2743,7 @@ body{height:100dvh;overflow:hidden}
         e.stopPropagation();
         const id=String(toggleBtn.dataset.toggleActivity);
         expandedActivityId=String(expandedActivityId??"")===id?null:id;
-        renderHistory(historyItems);
+        renderRequests();
         return;
       }
 
@@ -2722,10 +2751,10 @@ body{height:100dvh;overflow:hidden}
       if(!item)return;
       const id=String(item.dataset.activityId);
       expandedActivityId=String(expandedActivityId??"")===id?null:id;
-      renderHistory(historyItems);
+      renderRequests();
     });
-    historyList.addEventListener("keydown",e=>{
-      if((e.key==="Enter"||e.key===" ")&&e.target.matches(".activity-item.actionable")){e.preventDefault();const id=String(e.target.dataset.activityId);expandedActivityId=String(expandedActivityId??"")===id?null:id;renderHistory(historyItems)}
+    requestsList.addEventListener("keydown",e=>{
+      if((e.key==="Enter"||e.key===" ")&&e.target.matches(".activity-item.actionable")){e.preventDefault();const id=String(e.target.dataset.activityId);expandedActivityId=String(expandedActivityId??"")===id?null:id;renderRequests()}
     });
     function renderChangedDockRows(changed){
       const ids=new Set(changed.filter(Boolean).map(d=>d.building===300?"b300":d.building===100?"b100":d.side==="Parking Lot"?"b200Parking":"b200Opposite"));
