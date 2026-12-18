@@ -536,8 +536,8 @@ body{height:100dvh;overflow:hidden}
 .request-grip{touch-action:none;cursor:grab;flex:none;align-self:flex-start;display:inline-grid;place-items:center;width:32px;min-height:32px;padding:0}
 .request-grip-icon{width:15px;height:2px;background:currentColor;box-shadow:0 -5px currentColor,0 5px currentColor}
 .request-grip:active{cursor:grabbing}
-#requestsList .request-drop-before{box-shadow:inset 0 3px 0 var(--text)}
-#requestsList .request-drop-after{box-shadow:inset 0 -3px 0 var(--text)}
+#requestsList .request-drop-preview{pointer-events:none;box-sizing:border-box;min-width:0;border:2px dashed #2f78a8;border-radius:8px;background:rgba(79,145,189,.18);box-shadow:inset 0 0 0 1px rgba(255,255,255,.55);color:#184f73;padding:8px 10px;font-size:12px;font-weight:800;overflow-wrap:anywhere}
+html[data-theme="dark"] #requestsList .request-drop-preview{border-color:#69a8d2;background:rgba(79,145,189,.24);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);color:#b9ddf5}
 .building-picker{grid-template-columns:repeat(3,minmax(0,1fr))}
 .dock-button:not(.has-outbound) .dock-outbound,
 #statusToggle.has-outbound .status-heading-default,
@@ -2794,26 +2794,41 @@ body{height:100dvh;overflow:hidden}
       const grip=e.target.closest(".request-grip");
       if(!grip||e.button!==0||requestDrag||savingRequestOrder)return;
       grip.setPointerCapture(e.pointerId);
-      requestDrag={pointer:e.pointerId,id:grip.closest("[data-activity-id]").dataset.activityId,target:null,after:false};
+      const source=grip.closest("[data-activity-id]");
+      const preview=document.createElement("div");
+      preview.className="request-drop-preview";
+      preview.setAttribute("aria-hidden","true");
+      preview.textContent=source.querySelector(".activity-copy > div")?.textContent||"";
+      preview.style.minHeight=source.getBoundingClientRect().height+"px";
+      requestDrag={pointer:e.pointerId,id:source.dataset.activityId,target:null,after:false,preview};
     });
     requestsList.addEventListener("pointermove",e=>{
       if(requestDrag?.pointer!==e.pointerId)return;
-      requestDrag.target?.classList.remove("request-drop-before","request-drop-after");
-      const bounds=requestsList.getBoundingClientRect();
+      const bounds=requestsList.getBoundingClientRect(),preview=requestDrag.preview;
       if(e.clientY<bounds.top+24)requestsList.scrollTop-=12;
       else if(e.clientY>bounds.bottom-24)requestsList.scrollTop+=12;
+      if(preview.parentElement===requestsList&&e.clientX>=bounds.left&&e.clientX<=bounds.right&&e.clientY>=bounds.top&&e.clientY<=bounds.bottom){
+        const slot=preview.getBoundingClientRect();
+        if(e.clientY>=slot.top&&e.clientY<=slot.bottom)return;
+      }
       const row=document.elementFromPoint(e.clientX,e.clientY)?.closest("[data-activity-id]");
-      requestDrag.target=row&&requestsList.contains(row)&&row.dataset.activityId!==requestDrag.id?row:null;
-      if(!requestDrag.target)return;
-      const rect=row.getBoundingClientRect();
-      requestDrag.after=e.clientY>rect.top+rect.height/2;
-      row.classList.add(requestDrag.after?"request-drop-after":"request-drop-before");
+      if(!row||!requestsList.contains(row)||row.dataset.activityId===requestDrag.id){
+        preview.remove();
+        requestDrag.target=null;
+        return;
+      }
+      const rect=row.getBoundingClientRect(),after=e.clientY>rect.top+rect.height/2;
+      if(row===requestDrag.target&&after===requestDrag.after)return;
+      requestDrag.target=row;
+      requestDrag.after=after;
+      if(after)row.after(preview);
+      else row.before(preview);
     });
     function finishRequestDrag(e){
       if(requestDrag?.pointer!==e.pointerId)return;
-      const {id,target,after}=requestDrag;
+      const {id,target,after,preview}=requestDrag;
       requestDrag=null;
-      target?.classList.remove("request-drop-before","request-drop-after");
+      preview.remove();
       if(e.type==="pointerup"&&target)void saveRequestOrder(id,target.dataset.activityId,after);
     }
     for(const event of ["pointerup","pointercancel","lostpointercapture"])requestsList.addEventListener(event,finishRequestDrag);
