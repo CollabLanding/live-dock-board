@@ -1321,7 +1321,8 @@ body{height:100dvh;overflow:hidden}
         console.error(error);return;
       }
       const next=data||[];
-      if(next.length&&JSON.stringify(next)===JSON.stringify(pendingRequests)&&requestsList.firstElementChild)return;
+      if(next.length&&JSON.stringify(next)===JSON.stringify(pendingRequests)&&requestsList.firstElementChild
+        &&Boolean(requestsList.querySelector(".request-grip"))===canReorderRequests())return;
       pendingRequests=next;
       for(const row of pendingRequests)activityStatusCache.set(row.id,row.activity_status||null);
       renderRequests();
