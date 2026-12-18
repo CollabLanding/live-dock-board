@@ -1249,7 +1249,7 @@ body{height:100dvh;overflow:hidden}
     }
     async function releaseAttachedTrailer(){
       const dock=docks.get(selectedDockId);
-      if(!dock?.trailer_number||!access.can("update_status"))return;
+      if(!dock?.trailer_number||!access.can("assign_trailers"))return;
       releaseTrailerButton.disabled=true;
       try{
         const {error}=await supabase.rpc("release_dock_trailer",{p_dock_id:dock.id,p_expected_trailer_number:dock.trailer_number});
@@ -1920,7 +1920,7 @@ body{height:100dvh;overflow:hidden}
       const locations=new Map([...docks.values()].filter(d=>d.trailer_number).map(d=>[String(d.trailer_number).trim().toUpperCase(),d]));
       document.querySelectorAll(".active-trailers-list li").forEach(item=>{
         const number=item.dataset.trailerNumber,dock=locations.get(number);
-        item.draggable=access.can("update_status");
+        item.draggable=access.can("assign_trailers");
         item.classList.toggle("trailer-selected",selectedTrailerNumber===number);
         const dot=item.querySelector(".trailer-assignment-dot");
         const status=trailerDotStatus(trailerCatalog.find(t=>t.number===number));
@@ -1938,7 +1938,7 @@ body{height:100dvh;overflow:hidden}
     const trailerPickerSort=window.createTableSort($("trailerPickerRows").closest("table"),(t,key)=>{if(key==="dock"){const d=[...docks.values()].find(d=>d.trailer_number===t.number);return d?[d.building,d.dock_number]:null}return t[key]},()=>renderTrailerPicker(),"number");
     function renderTrailerPicker(){
       if(!trailerPicker.open)return;
-      $("clearTrailerPicker").disabled=trailerPickerSaving||!docks.get(trailerPickerDockId)?.trailer_number||!access.can("update_status");
+      $("clearTrailerPicker").disabled=trailerPickerSaving||!docks.get(trailerPickerDockId)?.trailer_number||!access.can("assign_trailers");
       const term=trailerPickerSearch.value.trim().toLowerCase();
       const rows=trailerCatalog.filter(t=>[t.number,t.category,t.is_downed?"Downed":"",t.location_label,t.notes].join(" ").toLowerCase().includes(term));
       trailerPickerRows.innerHTML=rows.length?trailerPickerSort.sort(rows).map(t=>{
@@ -1947,7 +1947,7 @@ body{height:100dvh;overflow:hidden}
       }).join(""):'<tr><td colspan="6">No trailers found.</td></tr>';
     }
     function openTrailerPicker(dockId){
-      if(!access.can("update_status"))return;
+      if(!access.can("assign_trailers"))return;
       const dock=docks.get(dockId);if(!dock)return;
       selectedTrailerNumber=null;renderTrailerLists();
       trailerPickerDockId=dockId;trailerPickerSearch.value="";trailerPickerMessage.textContent="";
@@ -1956,7 +1956,7 @@ body{height:100dvh;overflow:hidden}
     }
     $("clearTrailerPicker").addEventListener("click",async()=>{
       const dock=docks.get(trailerPickerDockId);
-      if(trailerPickerSaving||!dock?.trailer_number||!access.can("update_status"))return;
+      if(trailerPickerSaving||!dock?.trailer_number||!access.can("assign_trailers"))return;
       trailerPickerSaving=true;trailerPickerMessage.textContent="Clearing trailer…";renderTrailerPicker();
       try{
         const {error}=await supabase.rpc("release_dock_trailer",{p_dock_id:dock.id,p_expected_trailer_number:dock.trailer_number});
@@ -1972,7 +1972,7 @@ body{height:100dvh;overflow:hidden}
     trailerPicker.addEventListener("close",()=>{trailerPickerDockId=null});
     trailerPickerSearch.addEventListener("input",renderTrailerPicker);
     trailerPickerRows.addEventListener("click",async e=>{
-      const button=e.target.closest("[data-assign-trailer]");if(!button||trailerPickerSaving||!access.can("update_status"))return;
+      const button=e.target.closest("[data-assign-trailer]");if(!button||trailerPickerSaving||!access.can("assign_trailers"))return;
       trailerPickerSaving=true;trailerPickerMessage.textContent="Assigning trailer…";renderTrailerPicker();
       const ok=await assignTrailerToDock(trailerPickerDockId,button.dataset.assignTrailer,message=>trailerPickerMessage.textContent=message);
       trailerPickerSaving=false;
@@ -1980,7 +1980,7 @@ body{height:100dvh;overflow:hidden}
     });
 
     async function assignTrailerToDock(dockId,number,onError=message=>alert(message)){
-      if(!access.can("update_status")||!number)return false;
+      if(!access.can("assign_trailers")||!number)return false;
       if(!trailerCatalog.some(t=>t.number===number))return false;
       try{
         if(!await confirmDownedTrailers("Assign trailer to this dock",[dockId],[number]))return false;
@@ -2001,7 +2001,7 @@ body{height:100dvh;overflow:hidden}
       target.addEventListener("pointerdown",e=>e.stopPropagation());
       target.addEventListener("click",e=>{e.preventDefault();e.stopPropagation();openTrailerPicker(d.id)});
       target.addEventListener("dragover",e=>{
-        if(!access.can("update_status")||!selectedTrailerNumber)return;
+        if(!access.can("assign_trailers")||!selectedTrailerNumber)return;
         e.preventDefault();e.stopPropagation();e.dataTransfer.dropEffect="move";target.classList.add("drag-over");
       });
       target.addEventListener("dragleave",()=>target.classList.remove("drag-over"));
@@ -2234,11 +2234,11 @@ body{height:100dvh;overflow:hidden}
       renderStatusChoices();statusPanel.classList.remove("hidden");
       modalMessage.style.color="";modalMessage.textContent="Status pasted. Click Update to save.";
     });
-    function openDock(id){if(!access.can("update_status")&&!access.can("request_moves")&&!access.can("hide_docks"))return;
+    function openDock(id){if(!access.can("update_status")&&!access.can("request_moves")&&!access.can("hide_docks")&&!access.can("assign_trailers"))return;
       selectedDockId=id;selectedMoveBuilding=null;const d=docks.get(id);
       $("pasteDockStatus").disabled=!access.can("update_status")||!readCopiedDockStatus();
       window.EditGuard?.unpin("docks");window.EditGuard?.pin("docks",d);
-      releaseTrailerButton.classList.toggle("hidden",!d.trailer_number||!access.can("update_status"));
+      releaseTrailerButton.classList.toggle("hidden",!d.trailer_number||!access.can("assign_trailers"));
       releaseTrailerButton.textContent=`Release ${d.trailer_number||"Trailer"} / Liberar remolque`;
       initialStatus=normalizedStatus(d.status);
       initialCustomStatusText=String(d.custom_status_text||"");

@@ -179,7 +179,7 @@ window.YardAccountAuth=sb.auth;
 const $=id=>document.getElementById(id),esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const selectedTrailer=(new URLSearchParams(location.search).get("trailer")||"").trim().toUpperCase();
 let canViewTrailers=false;
-const REMEMBER="live-trailer-board-remembered-session-v1",TAB="live-trailer-board-tab-session-v1";let user=null,admin=false,trailers=[],docks=[],editing=null,channel=null,reloadTimer=null,loadingVersion=0,saving=false;
+const REMEMBER="live-trailer-board-remembered-session-v1",TAB="live-trailer-board-tab-session-v1";let user=null,admin=false,canEditTrailerStatus=false,trailers=[],docks=[],editing=null,channel=null,reloadTimer=null,loadingVersion=0,saving=false;
 function remember(session){if(!session)return;const snap={access_token:session.access_token,refresh_token:session.refresh_token};try{const storage=localStorage.getItem(REMEMBER)?localStorage:sessionStorage,key=storage===localStorage?REMEMBER:TAB;storage.setItem(key,JSON.stringify(snap))}catch{}}
 const tableSort=window.createTableSort($("trailerRows").closest("table"),(t,key)=>{if(key==="dock"){const d=docks.find(d=>d.trailer_number===t.number);return d?[d.building,dockPosition(d.building,d.dock_number)]:null}return t[key]},()=>render(),"number");
 function render(){const term=$("search").value.trim().toLowerCase(),filtered=trailers.filter(t=>[t.number,t.category,t.is_downed?"Downed":"Available",t.location_label,t.notes].join(" ").toLowerCase().includes(term));$("counts").textContent=trailers.length+" trailers · "+trailers.filter(t=>t.category==="Active"&&!t.is_downed).length+" active · "+trailers.filter(t=>t.category==="Storage"&&!t.is_downed).length+" storage · "+trailers.filter(t=>t.is_downed).length+" downed";$("trailerRows").innerHTML=filtered.length?tableSort.sort(filtered).map(t=>{const d=docks.find(d=>d.trailer_number===t.number);return '<tr><td class="number">'+esc(t.number)+'</td><td>'+esc(t.category)+'</td><td>'+(t.is_downed?'⚠ Downed':'Available')+'</td><td>'+esc(t.location_label)+'</td><td class="dock"><i class="status-dot'+(t.is_downed?' downed':d&&t.category!=='Storage'?' assigned':'')+'"></i>'+(d?'Building '+d.building+' · Dock '+dockNumber(d.dock_number,d.building):'Unassigned')+'</td><td class="notes">'+esc(t.notes)+'</td><td><div class="actions">'+(admin?'<button data-edit="'+t.id+'" type="button">Edit</button><button data-remove="'+t.id+'" class="danger" type="button">Remove</button>':'')+'<button data-history="'+t.id+'" type="button">History</button></div></td></tr>'}).join(""):'<tr><td colspan="7" class="muted">No trailers found.</td></tr>'}
@@ -249,6 +249,8 @@ async function access(){
   $("userLabel").dataset.accountRole=r.data?.role||"";
   $("dockRoleLabel").textContent=r.data?.role||"";
   admin=["Owner","Admin"].includes(r.data?.role);
+  canEditTrailerStatus=admin&&Boolean(r.data?.permissions?.edit_trailer_status);
+  $("category").disabled=!canEditTrailerStatus;
   canViewTrailers=admin||Boolean(selectedTrailer&&r.data?.permissions?.view_board);
   $("trailerPanel").hidden=!canViewTrailers;
   $("addTrailer").hidden=!admin||Boolean(selectedTrailer);
@@ -288,7 +290,7 @@ $("trailerRows").onclick=async e=>{const historyButton=e.target.closest("[data-h
 $("loginForm").onsubmit=async e=>{e.preventDefault();$("loginMessage").textContent="Signing in…";try{const r=await sb.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(r.error)throw r.error;remember(r.data.session);await initialize(r.data.user)}catch(err){$("loginMessage").textContent=err.message}};
 $("signOut").onclick=async()=>{await sb.auth.signOut();try{localStorage.removeItem(REMEMBER);sessionStorage.removeItem(TAB)}catch{}location.href="./"};
 $("themeToggle").onclick=()=>{const theme=document.documentElement.dataset.theme==="dark"?"light":"dark";document.documentElement.dataset.theme=theme;try{localStorage.setItem("live-trailer-board-theme-v1",theme)}catch{}};
-sb.auth.onAuthStateChange((event,session)=>{if(session)remember(session);if(event==="SIGNED_OUT"){window.DockVoice?.disconnect();admin=false;canViewTrailers=false;user=null;historyDialog.close();$("trailerPanel").hidden=true;$("editor").close();$("loginPanel").hidden=false;$("pageMessage").textContent="Sign in to manage trailers."}});
+sb.auth.onAuthStateChange((event,session)=>{if(session)remember(session);if(event==="SIGNED_OUT"){window.DockVoice?.disconnect();admin=false;canEditTrailerStatus=false;canViewTrailers=false;user=null;historyDialog.close();$("trailerPanel").hidden=true;$("editor").close();$("loginPanel").hidden=false;$("pageMessage").textContent="Sign in to manage trailers."}});
 setInterval(()=>{if(user&&!document.hidden)access().catch(e=>$("pageMessage").textContent=e.message)},30000);
 (async()=>{try{let saved=null;try{saved=JSON.parse(localStorage.getItem(REMEMBER)||sessionStorage.getItem(TAB)||"null")}catch{}if(saved){const r=await sb.auth.setSession(saved);if(r.error)throw r.error;if(r.data.session?.user){remember(r.data.session);await initialize(r.data.session.user);return}}$("loginPanel").hidden=false;$("pageMessage").textContent="Sign in to manage trailers."}catch(err){$("loginPanel").hidden=false;$("pageMessage").textContent=err.message}})();
 </script></body></html>
