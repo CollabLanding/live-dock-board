@@ -1375,11 +1375,11 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
         const startMs=historyAnchorMs-(historyLoadedWindows*HISTORY_WINDOW_MS);
         const data=await fetchHistoryRange(startMs,historyAnchorMs);
         const previousMatchId=historySearchIndex>=0?historySearchIds[historySearchIndex]:null;
-        historyItems=visibleHistory(data).sort((a,b)=>{
+        historyItems=visibleHistory(data).filter(row=>!row.statusOnly||Date.parse(row.changed_at)>=startMs).sort((a,b)=>{
           const at=row=>Date.parse((row.activity_status==="Done"&&row.activity_status_changed_at)||row.changed_at);
-          return at(b)-at(a)||Number(b.id)-Number(a.id);
+          return at(b)-at(a)||Number(b.sourceId??b.id)-Number(a.sourceId??a.id);
         });
-        for(const h of historyItems)activityStatusCache.set(h.id,h.activity_status||null);
+        for(const h of historyItems)if(!h.statusOnly)activityStatusCache.set(h.id,h.activity_status||null);
         historyHasMore=await checkOlderHistory(startMs);
         historyRangeNote.textContent=`Last ${historyLoadedWindows*12} hours loaded${historyHasMore?" · scroll to the bottom for the previous 12 hours":""}`;
         renderHistory(historyItems);
@@ -2630,6 +2630,10 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
     function isEmptyRequest(h){
       return h.new_status==="Need An Empty"&&h.old_status!==h.new_status&&!isInstructionAssignment(h);
     }
+    function hasDockStatusChange(h){
+      return normalizedStatus(h.old_status)!==normalizedStatus(h.new_status)
+        ||String(h.old_custom_status_text||"")!==String(h.new_custom_status_text||"");
+    }
     function visibleHistory(items){
       const completions=items.filter(h=>h.activity_status==="Done"&&h.activity_status_changed_at).map(h=>({
         id:String(h.id),at:Date.parse(h.activity_status_changed_at),
@@ -2637,13 +2641,21 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
         source:h.building+"|"+h.dock_number,
         destination:h.new_move_to_building!=null&&h.new_move_to_dock_number!=null?h.new_move_to_building+"|"+h.new_move_to_dock_number:null
       }));
-      return items.filter(h=>{
-        if(h.activity_status==="Done")return true;
-        if(isInstructionAssignment(h)||isEmptyRequest(h))return false;
+      return items.flatMap(h=>{
+        if(isInstructionAssignment(h)){
+          const completion=h.activity_status==="Done"?[h]:[];
+          if(!hasDockStatusChange(h))return completion;
+          const {id,building,dock_number,changed_at,changed_by_email,old_status,new_status,old_custom_status_text,new_custom_status_text}=h;
+          return [{id:"status-"+id,sourceId:id,statusOnly:true,building,dock_number,changed_at,changed_by_email,
+            old_status,new_status,old_custom_status_text,new_custom_status_text},...completion];
+        }
+        if(h.activity_status==="Done")return [h];
+        if(isEmptyRequest(h))return [];
         if((historyInstructionType(h,"old")||historyInstructionType(h,"new"))
-          &&h.old_status===h.new_status&&h.old_custom_status_text===h.new_custom_status_text)return false;
+          &&!hasDockStatusChange(h))return [];
         const at=Date.parse(h.changed_at),actor=h.changed_by||h.changed_by_email,dock=h.building+"|"+h.dock_number;
-        return !completions.some(done=>done.id!==String(h.id)&&done.actor&&actor===done.actor&&at===done.at&&(dock===done.source||dock===done.destination));
+        const duplicate=completions.some(done=>done.id!==String(h.id)&&done.actor&&actor===done.actor&&at===done.at&&(dock===done.source||dock===done.destination));
+        return duplicate?[]:[h];
       });
     }
     function renderActivityRows(items,list,pending=false){
@@ -2653,7 +2665,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
         const oldCustom=String(h.old_custom_status_text||""),newCustom=String(h.new_custom_status_text||"");
         const oldStatusLabel=oldS==="Custom"?(oldCustom||"CUSTOM"):(STATUS_META[oldS]?.short||oldS);
         const newStatusLabel=newS==="Custom"?(newCustom||"CUSTOM"):(STATUS_META[newS]?.short||newS);
-        if(oldS!==newS||oldCustom!==newCustom)parts.push(`Status: ${safe(oldStatusLabel)} → ${safe(newStatusLabel)}`);
+        if(hasDockStatusChange(h))parts.push(pending?safe(newStatusLabel):`Status: ${safe(oldStatusLabel)} → ${safe(newStatusLabel)}`);
 
         const oldInstruction=historyInstructionLabel(h,"old");
         const newInstruction=historyInstructionLabel(h,"new");
