@@ -532,7 +532,9 @@ body{height:100dvh;overflow:hidden}
   min-width:0;
   margin-bottom:10px;
 }
-.request-grip{touch-action:none;cursor:grab;flex:none;align-self:flex-start;padding:4px 7px}
+#requestsList .activity-copy{flex:1;text-align:left}
+.request-grip{touch-action:none;cursor:grab;flex:none;align-self:flex-start;display:inline-grid;place-items:center;width:32px;min-height:32px;padding:0}
+.request-grip-icon{width:15px;height:2px;background:currentColor;box-shadow:0 -5px currentColor,0 5px currentColor}
 .request-grip:active{cursor:grabbing}
 #requestsList .request-drop-before{box-shadow:inset 0 3px 0 var(--text)}
 #requestsList .request-drop-after{box-shadow:inset 0 -3px 0 var(--text)}
@@ -2652,7 +2654,7 @@ body{height:100dvh;overflow:hidden}
             ?'<div class="activity-hint">Complete Seal Check using the DONE button on the dock</div>'
             :"";
         return `<div class="activity-item ${actionable?"actionable":""}" data-activity-id="${h.id}" ${actionable?'tabindex="0" role="button"':''}>
-          <div class="activity-topline">${pending&&canReorderRequests()?'<button type="button" class="request-grip" aria-label="Reorder request with Up and Down arrow keys" title="Drag to reorder">↕</button>':""}<div class="activity-copy"><div><strong>${pending?`B: ${h.building} D: ${dockNumber(h.dock_number,h.building)}`:`Building ${h.building} Dock ${dockNumber(h.dock_number,h.building)}`}</strong>: ${parts.join(" · ")}</div>${completed?"":`<div class="time">Created: ${new Date(h.changed_at).toLocaleString()} · ${originalWho}</div>`}${responseLine}${hint}</div>${badge}</div>${controls}</div>`
+          <div class="activity-topline"><div class="activity-copy"><div><strong>${pending?`B: ${h.building} D: ${dockNumber(h.dock_number,h.building)}`:`Building ${h.building} Dock ${dockNumber(h.dock_number,h.building)}`}</strong>: ${parts.join(" · ")}</div>${completed?"":`<div class="time">Created: ${new Date(h.changed_at).toLocaleString()} · ${originalWho}</div>`}${responseLine}${hint}</div>${badge}${pending&&canReorderRequests()?'<button type="button" class="request-grip" aria-label="Reorder request with Up and Down arrow keys" title="Drag to reorder"><span class="request-grip-icon" aria-hidden="true"></span></button>':""}</div>${controls}</div>`
       }).join("");
       if(!pending&&activitySearch.value.trim()&&historySearchIds.length&&historySearchIndex>=0){
         const id=historySearchIds[historySearchIndex];
