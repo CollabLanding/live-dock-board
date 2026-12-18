@@ -2652,7 +2652,7 @@ body{height:100dvh;overflow:hidden}
             ?'<div class="activity-hint">Complete Seal Check using the DONE button on the dock</div>'
             :"";
         return `<div class="activity-item ${actionable?"actionable":""}" data-activity-id="${h.id}" ${actionable?'tabindex="0" role="button"':''}>
-          <div class="activity-topline">${pending&&canReorderRequests()?'<button type="button" class="request-grip" aria-label="Reorder request with Up and Down arrow keys" title="Drag to reorder">↕</button>':""}<div class="activity-copy"><div><strong>Building ${h.building} Dock ${dockNumber(h.dock_number,h.building)}</strong>: ${parts.join(" · ")}</div>${completed?"":`<div class="time">Created: ${new Date(h.changed_at).toLocaleString()} · ${originalWho}</div>`}${responseLine}${hint}</div>${badge}</div>${controls}</div>`
+          <div class="activity-topline">${pending&&canReorderRequests()?'<button type="button" class="request-grip" aria-label="Reorder request with Up and Down arrow keys" title="Drag to reorder">↕</button>':""}<div class="activity-copy"><div><strong>${pending?`B: ${h.building} D: ${dockNumber(h.dock_number,h.building)}`:`Building ${h.building} Dock ${dockNumber(h.dock_number,h.building)}`}</strong>: ${parts.join(" · ")}</div>${completed?"":`<div class="time">Created: ${new Date(h.changed_at).toLocaleString()} · ${originalWho}</div>`}${responseLine}${hint}</div>${badge}</div>${controls}</div>`
       }).join("");
       if(!pending&&activitySearch.value.trim()&&historySearchIds.length&&historySearchIndex>=0){
         const id=historySearchIds[historySearchIndex];
