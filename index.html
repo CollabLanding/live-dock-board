@@ -2509,7 +2509,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
         historyMoveLabel(h.new_move_to_building,h.new_move_to_dock_number,h.new_move_to_group),
         historyInstructionType(h,"old")||"",historyInstructionType(h,"new")||"",
         historyInstructionLabel(h,"old"),historyInstructionLabel(h,"new"),
-        h.activity_status||"",h.changed_by_email||"",h.activity_status_changed_by_email||"",
+        h.activity_status||"",h.changed_by_email||"",h.activity_status_changed_by_email||"",h.transfer_driver_name||"",h.transfer_move_number!=null?"Move #"+h.transfer_move_number:"",
         userName(h.changed_by_email||""),userName(h.activity_status_changed_by_email||"")
       ];
       return fields.join(" ").toLowerCase();
@@ -2687,7 +2687,8 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
           <button type="button" class="activity-response-btn done ${h.activity_status==="Done"?"active":""}" data-history-id="${h.id}" data-activity-status="Done">Done</button>
           <button type="button" class="activity-response-btn clarification ${h.activity_status==="Need Clarification"?"active":""}" data-history-id="${h.id}" data-activity-status="Need Clarification">Need Clarification</button>
         </div>`:"";
-        const originalWho=h.changed_by_email?safe(userName(h.changed_by_email)):"Unknown user";
+        const originalWho=safe(h.transfer_driver_name||(h.changed_by_email?userName(h.changed_by_email):"Unknown user"));
+        const transferRef=h.transfer_move_number!=null?" · Move #"+safe(h.transfer_move_number):"";
         const responseLine=h.activity_status
           ? `<div class="time"><strong>${completed?"Completed":safe(h.activity_status)}</strong>: ${new Date(h.activity_status_changed_at||h.activity_last_at||h.changed_at).toLocaleString()} · ${h.activity_status_changed_by_email?safe(userName(h.activity_status_changed_by_email)):"Unknown user"}</div>`
           : "";
@@ -2697,7 +2698,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
             ?'<div class="activity-hint">Complete Seal Check using the DONE button on the dock</div>'
             :"";
         return `<div class="activity-item ${actionable?"actionable":""}" data-activity-id="${h.id}" ${actionable?'tabindex="0" role="button"':''}>
-          <div class="activity-topline"><div class="activity-copy"><div><strong>${pending?`B: ${h.building} D: ${dockNumber(h.dock_number,h.building)}`:`Building ${h.building} Dock ${dockNumber(h.dock_number,h.building)}`}</strong>: ${parts.join(" · ")}</div>${completed?"":`<div class="time">Created: ${new Date(h.changed_at).toLocaleString()} · ${originalWho}</div>`}${responseLine}${hint}</div>${badge}${pending&&canReorderRequests()?'<button type="button" class="request-grip" aria-label="Reorder request with Up and Down arrow keys" title="Drag to reorder"><span class="request-grip-icon" aria-hidden="true"></span></button>':""}</div>${controls}</div>`
+          <div class="activity-topline"><div class="activity-copy"><div><strong>${pending?`B: ${h.building} D: ${dockNumber(h.dock_number,h.building)}`:`Building ${h.building} Dock ${dockNumber(h.dock_number,h.building)}`}</strong>: ${parts.join(" · ")}</div>${completed?"":`<div class="time">Created: ${new Date(h.changed_at).toLocaleString()} · ${originalWho}${transferRef}</div>`}${responseLine}${hint}</div>${badge}${pending&&canReorderRequests()?'<button type="button" class="request-grip" aria-label="Reorder request with Up and Down arrow keys" title="Drag to reorder"><span class="request-grip-icon" aria-hidden="true"></span></button>':""}</div>${controls}</div>`
       }).join("");
       if(!pending&&activitySearch.value.trim()&&historySearchIds.length&&historySearchIndex>=0){
         const id=historySearchIds[historySearchIndex];
