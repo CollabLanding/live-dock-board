@@ -3107,7 +3107,6 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
       soundLevel=Number(soundVolume.value);
       soundEnabled=soundLevel>0;
       soundVolume.setAttribute("aria-valuetext",Math.round(soundLevel*100)+"%");
-      previewVolume();
     });
     soundVolume.addEventListener("change",()=>{
       saveSoundPreferences();
