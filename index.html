@@ -559,7 +559,14 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
 #statusToggle.has-transfer-plan .status-heading-default,
 #statusToggle:not(.has-transfer-plan) #dockTransferPlan{display:none}
 .dock-transfer-label,#dockTransferPlan{white-space:pre-line;overflow-wrap:anywhere}
-#yardTransferActivity{max-height:180px;overflow:auto;margin-bottom:6px}
+#yardTransferActivity{max-height:180px;overflow:auto}
+#trailerActivitySplit{display:grid;place-items:center;height:14px;cursor:ns-resize;touch-action:none;user-select:none}
+#trailerActivitySplit::after{content:"";width:28px;height:4px;border-radius:4px;background:var(--muted);opacity:.7}
+#trailerActivitySplit:hover::after,#trailerActivitySplit:focus-visible::after{opacity:1}
+#yardTransferActivity[hidden]+#trailerActivitySplit{display:none}
+.trailer-history-panel:has(#yardTransferActivity:not([hidden])) #yardTransferActivity[style*="--activity-height"],
+.trailer-history-panel:has(#yardTransferActivity:not([hidden])) #trailerActivityList[style*="--activity-height"]{height:var(--activity-height);max-height:none}
+#trailerActivityList{align-content:start}
 #yardTransferActivity .activity-item{padding-block:5px}
 .sound-controls #soundVolume{width:min(160px,55vw);min-height:24px;margin:0;padding:0;accent-color:var(--accent);cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 .sound-controls{user-select:none;-webkit-user-select:none}
@@ -674,7 +681,9 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
 
       <section class="panel trailer-history-panel" aria-labelledby="trailerActivityTitle">
         <div class="section-heading"><div><h2 id="trailerActivityTitle">Trailer Activity</h2></div></div>
-        <div id="yardTransferActivity" hidden></div><div id="trailerActivityList" class="activity-list" aria-live="polite"><div class="activity-empty">No trailer activity yet.</div></div>
+        <div id="yardTransferActivity" hidden></div>
+        <div id="trailerActivitySplit" role="separator" tabindex="0" aria-label="Resize Trailer Activity lists" aria-controls="yardTransferActivity trailerActivityList" aria-orientation="horizontal" aria-valuemin="0" aria-valuemax="100" aria-valuenow="26"></div>
+        <div id="trailerActivityList" class="activity-list" aria-live="polite"><div class="activity-empty">No trailer activity yet.</div></div>
       </section>
 
       <section class="panel chat-panel">
@@ -1302,6 +1311,39 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
       }catch(err){modalMessage.textContent="Could not release trailer: "+err.message}
       finally{releaseTrailerButton.disabled=false}
     }
+    const transferActivityList=$("yardTransferActivity"),trailerActivitySplit=$("trailerActivitySplit");
+    let activityResize=null;
+    function resizeTrailerActivity(upper,total){
+      const minimum=Math.min(56,total/2);
+      const height=Math.round(Math.max(minimum,Math.min(total-minimum,upper)));
+      transferActivityList.style.setProperty("--activity-height",height+"px");
+      trailerActivityList.style.setProperty("--activity-height",(total-height)+"px");
+      trailerActivitySplit.setAttribute("aria-valuenow",String(Math.round(100*height/total)));
+    }
+    function trailerActivitySizes(){
+      const upper=transferActivityList.offsetHeight;
+      return {upper,total:upper+trailerActivityList.offsetHeight};
+    }
+    trailerActivitySplit.addEventListener("pointerdown",event=>{
+      if(event.button!==0||activityResize)return;
+      activityResize={id:event.pointerId,y:event.clientY,...trailerActivitySizes()};
+      trailerActivitySplit.setPointerCapture(event.pointerId);
+    });
+    trailerActivitySplit.addEventListener("pointermove",event=>{
+      if(activityResize?.id===event.pointerId){
+        resizeTrailerActivity(activityResize.upper+event.clientY-activityResize.y,activityResize.total);
+      }
+    });
+    trailerActivitySplit.addEventListener("lostpointercapture",event=>{
+      if(activityResize?.id===event.pointerId)activityResize=null;
+    });
+    trailerActivitySplit.addEventListener("keydown",event=>{
+      const direction={ArrowUp:-1,ArrowDown:1}[event.key];
+      if(!direction)return;
+      event.preventDefault();
+      const {upper,total}=trailerActivitySizes();
+      if(total)resizeTrailerActivity(upper+direction*16,total);
+    });
     trailerActivityList.addEventListener("scroll",()=>{
       if(trailerActivityHasMore&&!trailerActivityLoading&&trailerActivityList.scrollHeight-trailerActivityList.scrollTop-trailerActivityList.clientHeight<80)loadTrailerActivity(false);
     });
