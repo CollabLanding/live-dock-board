@@ -561,7 +561,9 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
 .dock-transfer-label,#dockTransferPlan{white-space:pre-line;overflow-wrap:anywhere}
 #yardTransferActivity{max-height:180px;overflow:auto;margin-bottom:6px}
 #yardTransferActivity .activity-item{padding-block:5px}
-.sound-controls #soundVolume{width:min(160px,55vw);min-height:24px;margin:0;padding:0;accent-color:var(--accent);cursor:pointer}
+.sound-controls #soundVolume{width:min(160px,55vw);min-height:24px;margin:0;padding:0;accent-color:var(--accent);cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+.sound-controls{user-select:none;-webkit-user-select:none}
+.sound-controls #soundVolume:active,.sound-controls #soundVolume:focus:not(:focus-visible){outline:none;box-shadow:none;border-color:transparent}
 </style>
 </head>
 <body>
@@ -3083,14 +3085,33 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
     themeToggle.addEventListener("change",()=>{
       applyTheme(themeToggle.checked?"dark":"light",true);
     });
+    let lastHornPreview=-Infinity,hornPreviewPending=false;
+    function previewVolume(){
+      if(!soundEnabled||performance.now()-lastHornPreview<850)return;
+      const ctx=unlockAudio();
+      if(!ctx)return;
+      if(ctx.state!=="running"){
+        if(!hornPreviewPending){
+          hornPreviewPending=true;
+          ctx.resume().then(()=>{
+            hornPreviewPending=false;
+            if(ctx.state==="running")previewVolume();
+          },()=>{hornPreviewPending=false});
+        }
+        return;
+      }
+      lastHornPreview=performance.now();
+      playSound("warning");
+    }
     soundVolume.addEventListener("input",()=>{
       soundLevel=Number(soundVolume.value);
       soundEnabled=soundLevel>0;
       soundVolume.setAttribute("aria-valuetext",Math.round(soundLevel*100)+"%");
+      previewVolume();
     });
     soundVolume.addEventListener("change",()=>{
       saveSoundPreferences();
-      if(soundEnabled){unlockAudio();playSound("status")}
+      previewVolume();
     });
     document.addEventListener("pointerdown",unlockAudio,{capture:true});
     document.addEventListener("keydown",unlockAudio,{capture:true});
