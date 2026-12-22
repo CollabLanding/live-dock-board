@@ -1,4 +1,38 @@
 (()=>{
+function watchLatestBoardSession(client,clearDeviceSession){
+  if(!client)return;
+  let checking=false;
+  async function check(){
+    if(checking||document.hidden)return;
+    checking=true;
+    try{
+      const {data:{session}}=await client.auth.getSession();
+      if(!session)return;
+      const result=await client.rpc("is_latest_board_session");
+      const replaced=result.error?.code==="PT403"&&result.error.message==="Board session replaced";
+      if(!replaced&&(result.error||result.data!==false))return;
+      const {data:{session:current}}=await client.auth.getSession();
+      if(current?.access_token!==session.access_token)return;
+      clearDeviceSession?.();
+      await client.removeAllChannels();
+      await client.auth.signOut({scope:"local"});
+    }catch(error){console.warn("Could not check sign-in session.",error?.name||"Error");}
+    finally{checking=false;}
+  }
+  client.auth.onAuthStateChange((event,session)=>{
+    if(session&&(event==="SIGNED_IN"||event==="INITIAL_SESSION"))setTimeout(check,0);
+  });
+  document.addEventListener("visibilitychange",check);
+  setInterval(check,8000);
+  void check();
+}
+
+ watchLatestBoardSession(window.YardAccountClient,()=>{
+   try{
+     localStorage.removeItem("live-trailer-board-remembered-session-v1");
+     sessionStorage.removeItem("live-trailer-board-tab-session-v1");
+   }catch{}
+ });
  const button=document.getElementById("userEmail")||document.getElementById("userLabel");if(!button)return;
  const dialog=document.createElement("dialog");dialog.className="yard-account-dialog";dialog.setAttribute("aria-labelledby","yardAccountTitle");dialog.innerHTML='<div class="yard-account-heading"><h2 id="yardAccountTitle">Account Options</h2><button type="button" id="closeYardAccount" aria-label="Close">×</button></div><dl><dt>Account Type</dt><dd id="accountRole"></dd><dt>Username</dt><dd id="accountUsername" data-no-translate></dd><dt>Email</dt><dd id="accountEmail" data-no-translate></dd></dl><h3>Language</h3><div id="yardAccountLanguage"></div><p><a href="#changePassword" id="yardChangePassword" aria-expanded="false" aria-controls="yardPasswordForm">Change Password</a></p><form id="yardPasswordForm" hidden data-no-translate><h3 id="yardPasswordTitle"></h3><label><span id="yardNewPasswordLabel"></span><input id="yardNewPassword" type="password" autocomplete="new-password" minlength="8" required></label><label><span id="yardConfirmPasswordLabel"></span><input id="yardConfirmPassword" type="password" autocomplete="new-password" minlength="8" required></label><p id="yardPasswordMessage" role="status" aria-live="polite"></p><button id="yardSavePassword" class="primary" type="submit"></button></form>';
  document.body.appendChild(dialog);

@@ -22,7 +22,7 @@ html[data-theme="dark"] .yard-nav-primary a[aria-current="page"]{color:#fff}
 #trailerHistoryEntries p{margin:4px 0;white-space:pre-wrap;overflow-wrap:anywhere}
 </style><script src="word-fit.js?v=20261026-stable-nav" defer></script>
 <script src="popup-dismiss.js?v=20261016" defer></script>
-<script src="site-language.js?v=20261014" defer></script><script src="yard-account.js?v=20261026-static-header" defer></script>
+<script src="site-language.js?v=20261014" defer></script><script src="yard-account.js?v=20261222-single-session" defer></script>
 <style id="yard-header-first-paint">
     .topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:16px}
     .topbar-brand{display:flex;align-items:center;gap:16px;min-width:0}
@@ -175,7 +175,7 @@ body{height:100dvh;overflow:hidden}
 <script src="dock-voice.js?v=20261023-wall-slots"></script>
 <script src="edit-guard.js?v=20261016-rapid-saves"></script><script>
 const sb=window.supabase.createClient("https://wcbmyrtpmrwstbmkeqjt.supabase.co","sb_publishable_9N-bP0PF2xxO2XNFKy-rhQ_5e8cT3tN",{auth:{persistSession:false,autoRefreshToken:true,detectSessionInUrl:false}});
-window.YardAccountAuth=sb.auth;
+window.YardAccountClient=sb;window.YardAccountAuth=sb.auth;
 const $=id=>document.getElementById(id),esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const selectedTrailer=(new URLSearchParams(location.search).get("trailer")||"").trim().toUpperCase();
 let canViewTrailers=false;

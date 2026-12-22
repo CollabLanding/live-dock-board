@@ -25,7 +25,7 @@ html[data-theme="dark"] .yard-nav-primary a[aria-current="page"]{color:#fff}
 .dock-row-actions{display:flex;gap:6px;flex-wrap:nowrap}
 </style><script src="word-fit.js?v=20261026-stable-nav" defer></script>
 <script src="popup-dismiss.js?v=20261016" defer></script>
-<script src="site-language.js?v=20261014" defer></script><script src="yard-account.js?v=20261026-static-header" defer></script>
+<script src="site-language.js?v=20261014" defer></script><script src="yard-account.js?v=20261222-single-session" defer></script>
 <style id="yard-header-first-paint">
     .topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:16px}
     .topbar-brand{display:flex;align-items:center;gap:16px;min-width:0}
@@ -178,7 +178,7 @@ body{height:100dvh;overflow:hidden}
 <script src="dock-voice.js?v=20261023-wall-slots"></script>
 <script src="edit-guard.js?v=20261016-rapid-saves"></script><script src="dock-groups.js?v=20261204-building-300"></script><script>
 const sb=window.supabase.createClient("https://wcbmyrtpmrwstbmkeqjt.supabase.co","sb_publishable_9N-bP0PF2xxO2XNFKy-rhQ_5e8cT3tN",{auth:{persistSession:false,autoRefreshToken:true,detectSessionInUrl:false}});
-window.YardAccountAuth=sb.auth;
+window.YardAccountClient=sb;window.YardAccountAuth=sb.auth;
 const $=id=>document.getElementById(id),esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const REMEMBER="live-trailer-board-remembered-session-v1",TAB="live-trailer-board-tab-session-v1";let user=null,admin=false,docks=[],editing=null,channel=null,reloadTimer=null,loadingVersion=0,saving=false;
 const groupManager=window.createDockGroupManager(sb,()=>docks,()=>admin);$("grouping").onclick=()=>groupManager.open();
