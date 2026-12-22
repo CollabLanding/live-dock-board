@@ -561,6 +561,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
 .dock-transfer-label,#dockTransferPlan{white-space:pre-line;overflow-wrap:anywhere}
 #yardTransferActivity{max-height:180px;overflow:auto;margin-bottom:6px}
 #yardTransferActivity .activity-item{padding-block:5px}
+.sound-controls #soundVolume{width:min(160px,55vw);min-height:24px;margin:0;padding:0;accent-color:var(--accent);cursor:pointer}
 </style>
 </head>
 <body>
@@ -592,7 +593,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
           <span class="switch-track"><span class="switch-thumb"></span></span>
           <span class="theme-label dark-label">Dark</span>
         </label>
-        <div class="sound-controls"><button id="soundToggle" class="secondary small sound-toggle" type="button" aria-pressed="true">🔊 Sound On</button><label class="sound-volume">Volume<select id="soundVolume" aria-label="Sound volume"><option value="0.25">25%</option><option value="0.5" selected>50%</option><option value="0.75">75%</option><option value="1">100%</option></select></label></div>
+        <label class="sound-controls"><span aria-hidden="true">🔊</span><input id="soundVolume" type="range" min="0" max="1" step="0.01" value="0.5" aria-label="Sound volume"></label>
         <button id="userEmail" class="user-email" type="button" aria-haspopup="dialog" aria-label="Account Options"></button><small id="dockRoleLabel"></small><button id="signOutBtn" class="secondary small">Sign out</button>
       </div>
     </header>
@@ -865,7 +866,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
     const CHAT_CLEAR_SENTINEL="__LIVE_TRAILER_BOARD_CLEAR_CHAT_V1__";
 
     const $=id=>document.getElementById(id);
-    const loginScreen=$("loginScreen"),boardScreen=$("boardScreen"),loginForm=$("loginForm"),loginMessage=$("loginMessage"),email=$("email"),password=$("password"),staySignedIn=$("staySignedIn"),userEmail=$("userEmail"),signOutBtn=$("signOutBtn"),connectionBadge=$("connectionBadge"),summaryCards=$("summaryCards"),historyList=$("historyList"),themeToggle=$("themeToggle"),soundToggle=$("soundToggle"),soundVolume=$("soundVolume"),activeUsersList=$("activeUsersList"),activeUsersCount=$("activeUsersCount"),activitySearch=$("activitySearch"),activitySearchCount=$("activitySearchCount"),historyRangeNote=$("historyRangeNote"),chatList=$("chatList"),chatForm=$("chatForm"),chatInput=$("chatInput"),chatSend=$("chatSend"),chatNote=$("chatNote"),clearChatHistoryBtn=$("clearChatHistory"),chatEmojiToggle=$("chatEmojiToggle"),chatEmojiPicker=$("chatEmojiPicker");
+    const loginScreen=$("loginScreen"),boardScreen=$("boardScreen"),loginForm=$("loginForm"),loginMessage=$("loginMessage"),email=$("email"),password=$("password"),staySignedIn=$("staySignedIn"),userEmail=$("userEmail"),signOutBtn=$("signOutBtn"),connectionBadge=$("connectionBadge"),summaryCards=$("summaryCards"),historyList=$("historyList"),themeToggle=$("themeToggle"),soundVolume=$("soundVolume"),activeUsersList=$("activeUsersList"),activeUsersCount=$("activeUsersCount"),activitySearch=$("activitySearch"),activitySearchCount=$("activitySearchCount"),historyRangeNote=$("historyRangeNote"),chatList=$("chatList"),chatForm=$("chatForm"),chatInput=$("chatInput"),chatSend=$("chatSend"),chatNote=$("chatNote"),clearChatHistoryBtn=$("clearChatHistory"),chatEmojiToggle=$("chatEmojiToggle"),chatEmojiPicker=$("chatEmojiPicker");
     const actionBackdrop=$("actionBackdrop"),actionTitle=$("actionTitle"),actionSubtitle=$("actionSubtitle"),hideDockButton=$("hideDockButton"),closeAction=$("closeAction"),statusToggle=$("statusToggle"),moveToggle=$("moveToggle"),statusPanel=$("statusPanel"),movePanel=$("movePanel"),statusOptionGrid=$("statusOptionGrid"),statusSelect=$("statusSelect"),customStatusWrap=$("customStatusWrap"),customStatusText=$("customStatusText"),applyUpdate=$("applyUpdate"),requestMoveType=$("requestMoveType"),requestAdjustType=$("requestAdjustType"),requestSealType=$("requestSealType"),requestSwapType=$("requestSwapType"),moveDestinationArea=$("moveDestinationArea"),pick100=$("pick100"),pick200=$("pick200"),dockPickerWrap=$("dockPickerWrap"),dockPickerTitle=$("dockPickerTitle"),dockPicker=$("dockPicker"),currentMove=$("currentMove"),pendingMoveEl=$("pendingMove"),clearMove=$("clearMove"),modalMessage=$("modalMessage");
     const batchBackdrop=$("batchBackdrop"),batchSubtitle=$("batchSubtitle"),batchSelectedList=$("batchSelectedList"),batchStatusOptionGrid=$("batchStatusOptionGrid"),batchCustomWrap=$("batchCustomWrap"),batchCustomText=$("batchCustomText"),batchInstructionTypeGrid=$("batchInstructionTypeGrid"),batchRequestMove=$("batchRequestMove"),batchRequestAdjust=$("batchRequestAdjust"),batchRequestSeal=$("batchRequestSeal"),batchMoveBuildingWrap=$("batchMoveBuildingWrap"),batchMove100=$("batchMove100"),batchMove200=$("batchMove200"),batchClearRequest=$("batchClearRequest"),hideBatchDocks=$("hideBatchDocks"),closeBatch=$("closeBatch"),cancelBatch=$("cancelBatch"),applyBatchUpdate=$("applyBatchUpdate"),batchMessage=$("batchMessage");
     const moveCompletionBackdrop=$("moveCompletionBackdrop"),moveCompletionSubtitle=$("moveCompletionSubtitle"),moveCompletionDockPicker=$("moveCompletionDockPicker"),moveCompletionMessage=$("moveCompletionMessage"),closeMoveCompletion=$("closeMoveCompletion");
@@ -1018,20 +1019,18 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
     function loadSoundPreferences(){
       try{
         const enabled=localStorage.getItem(SOUND_ENABLED_KEY);
-        if(enabled!==null)soundEnabled=enabled!=="false";
-        const stored=Number(localStorage.getItem(SOUND_VOLUME_KEY));
-        if(Number.isFinite(stored)&&stored>=.25&&stored<=1)soundLevel=stored;
+        const preference=localStorage.getItem(SOUND_VOLUME_KEY);
+        const stored=preference===null?NaN:Number(preference);
+        if(Number.isFinite(stored)&&stored>=0&&stored<=1)soundLevel=stored;
+        if(enabled==="false")soundLevel=0;
+        soundEnabled=soundLevel>0;
       }catch(_err){}
       renderSoundControls();
     }
     function renderSoundControls(){
-      if(!soundToggle||!soundVolume)return;
-      const supported=Boolean(window.AudioContext||window.webkitAudioContext);
-      soundToggle.disabled=!supported;
-      soundVolume.disabled=!supported;
-      soundToggle.setAttribute("aria-pressed",String(soundEnabled&&supported));
-      soundToggle.textContent=!supported?"Sound unavailable":soundEnabled?"🔊 Sound On":"🔇 Sound Off";
+      soundVolume.disabled=!Boolean(window.AudioContext||window.webkitAudioContext);
       soundVolume.value=String(soundLevel);
+      soundVolume.setAttribute("aria-valuetext",Math.round(soundLevel*100)+"%");
     }
     function saveSoundPreferences(){
       try{
@@ -3083,13 +3082,14 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
     themeToggle.addEventListener("change",()=>{
       applyTheme(themeToggle.checked?"dark":"light",true);
     });
-    soundToggle.addEventListener("click",()=>{
-      soundEnabled=!soundEnabled;saveSoundPreferences();renderSoundControls();
-      if(soundEnabled){unlockAudio();playSound("status")}
+    soundVolume.addEventListener("input",()=>{
+      soundLevel=Number(soundVolume.value);
+      soundEnabled=soundLevel>0;
+      soundVolume.setAttribute("aria-valuetext",Math.round(soundLevel*100)+"%");
     });
     soundVolume.addEventListener("change",()=>{
-      const next=Number(soundVolume.value);soundLevel=Number.isFinite(next)?Math.min(1,Math.max(.25,next)):.5;
-      saveSoundPreferences();renderSoundControls();if(soundEnabled){unlockAudio();playSound("status")}
+      saveSoundPreferences();
+      if(soundEnabled){unlockAudio();playSound("status")}
     });
     document.addEventListener("pointerdown",unlockAudio,{capture:true});
     document.addEventListener("keydown",unlockAudio,{capture:true});
