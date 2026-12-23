@@ -37,19 +37,39 @@ function rebaseOwn(expected,table){
  }
  return result;
 }
-function showConflict(table,current,patch){
- const d=document.createElement("dialog");d.className="edit-review";
- const h=document.createElement("h2");h.textContent="This record changed";
- const p=document.createElement("p");p.textContent="Your save was not applied. Your attempted changes are recorded in Edit history. Review the latest version before saving again.";
- const before=document.createElement("pre");before.textContent="Your requested changes\n"+JSON.stringify(patch,null,2)+"\n\nCurrent saved version\n"+JSON.stringify(current,null,2);
- const keep=document.createElement("button");keep.textContent="Keep my draft";keep.onclick=()=>d.close();
- const latest=document.createElement("button");latest.textContent="Load latest version";latest.onclick=()=>{
-  Object.values(current||{}).forEach(row=>{pins.delete(key(table,row.id));remember(table,row)});
-  const detail={table,rows:Object.values(current||{}),handled:false};
-  document.dispatchEvent(new CustomEvent("edit-load-latest",{detail}));d.close();
-  if(!detail.handled)window.location.reload();
- };
- d.append(h,p,before,keep,latest);document.body.append(d);d.addEventListener("close",()=>d.remove(),{once:true});d.showModal();
+const conflictMessage="This was updated elsewhere. Your changes are still unsaved.";
+let conflictNotice;
+function showConflict(table,current){
+ conflictNotice?.remove();
+ const notice=document.createElement("aside");notice.className="edit-conflict-notice";
+ Object.assign(notice.style,{
+  position:"fixed",bottom:"1rem",right:"1rem",zIndex:"2147483647",
+  maxWidth:"min(24rem, calc(100vw - 2rem))",boxSizing:"border-box",
+  padding:"0.75rem 1rem",border:"1px solid var(--border, #64748b)",
+  borderRadius:"10px",background:"var(--panel, Canvas)",color:"var(--text, CanvasText)",
+  boxShadow:"0 4px 16px #0003",fontSize:"0.875rem"
+ });
+ const message=document.createElement("div");message.setAttribute("role","status");
+ const actions=document.createElement("div");
+ Object.assign(actions.style,{display:"flex",gap:"0.5rem",marginTop:"0.5rem",flexWrap:"wrap"});
+ const dismiss=document.createElement("button");dismiss.type="button";dismiss.textContent="Dismiss";
+ dismiss.onclick=()=>notice.remove();
+ if(Object.keys(current||{}).length){
+  const latest=document.createElement("button");latest.type="button";latest.textContent="Load latest version";
+  latest.onclick=()=>{
+   Object.values(current).forEach(row=>{pins.delete(key(table,row.id));remember(table,row)});
+   const detail={table,rows:Object.values(current),handled:false};
+   document.dispatchEvent(new CustomEvent("edit-load-latest",{detail}));
+   notice.remove();
+   if(!detail.handled)window.location.reload();
+  };
+  actions.append(latest);
+ }
+ actions.append(dismiss);notice.append(message,actions);
+ const dialogs=document.querySelectorAll("dialog[open]");
+ (dialogs[dialogs.length-1]||document.body).append(notice);
+ conflictNotice=notice;
+ message.textContent=conflictMessage;
 }
 function mutation(sb,table,patch,operation){
  let ids=[],single=false,selected=false,invalid=false,promise;
@@ -67,8 +87,8 @@ function mutation(sb,table,patch,operation){
     stats.saves.push(performance.now()-start);if(stats.saves.length>100)stats.saves.shift();
     if(r.error)return r;
     if(!r.data?.ok){
-     if(r.data?.conflict){Object.values(r.data.current||{}).forEach(row=>remember(table,row));showConflict(table,r.data.current,patch);}
-     return {data:null,error:{message:r.data?.message||"Edit not applied.",code:r.data?.conflict?"EDIT_CONFLICT":"EDIT_REJECTED"}};
+     if(r.data?.conflict){Object.values(r.data.current||{}).forEach(row=>remember(table,row));showConflict(table,r.data.current);}
+     return {data:null,error:{message:r.data?.conflict?conflictMessage:(r.data?.message||"Edit not applied."),code:r.data?.conflict?"EDIT_CONFLICT":"EDIT_REJECTED"}};
     }
     acceptOwn(table,r.data.rows);
     return {data:selected?(single?r.data.rows?.[0]||null:r.data.rows):null,error:null};
@@ -114,8 +134,8 @@ window.supabase={...window.supabase,createClient(...args){
    const r=await rpc("guarded_summary_edit",{p_args:args,p_expected:row?.edit_revision??null});
    if(r.error)return r;
    if(!r.data?.ok){
-    if(r.data?.conflict){Object.values(r.data.current||{}).forEach(row=>remember(table,row));showConflict(table,r.data.current,args);}
-    return {data:null,error:{message:r.data?.message||"Report edit not applied.",code:r.data?.conflict?"EDIT_CONFLICT":"EDIT_REJECTED"}};
+    if(r.data?.conflict){Object.values(r.data.current||{}).forEach(row=>remember(table,row));showConflict(table,r.data.current);}
+    return {data:null,error:{message:r.data?.conflict?conflictMessage:(r.data?.message||"Report edit not applied."),code:r.data?.conflict?"EDIT_CONFLICT":"EDIT_REJECTED"}};
    }
    acceptOwn(table,r.data.row);return {data:r.data.result,error:null};
   }
@@ -127,9 +147,9 @@ window.supabase={...window.supabase,createClient(...args){
    if(!r.data?.ok){
     if(r.data?.conflict){
      const byTable={};for(const [k,row] of Object.entries(r.data.current||{})){const table=k.split(":")[0];remember(table,row);(byTable[table]??={})[row.id]=row;}
-     const table=Object.keys(byTable)[0];if(table)showConflict(table,byTable[table],args);
+     const table=Object.keys(byTable)[0];if(table)showConflict(table,byTable[table]);
     }
-    return {data:null,error:{message:r.data?.message||"Board action not applied.",code:r.data?.conflict?"EDIT_CONFLICT":"EDIT_REJECTED"}};
+    return {data:null,error:{message:r.data?.conflict?conflictMessage:(r.data?.message||"Board action not applied."),code:r.data?.conflict?"EDIT_CONFLICT":"EDIT_REJECTED"}};
    }
    acceptOwn("transfers",r.data.result?.jobs||[]);acceptOwn("transfer_slot_statuses",r.data.result?.statuses||[]);
    return {data:r.data.result,error:null};
@@ -141,8 +161,8 @@ window.supabase={...window.supabase,createClient(...args){
   stats.saves.push(performance.now()-started);if(stats.saves.length>100)stats.saves.shift();
   if(r.error)return r;
   if(!r.data?.ok){
-   if(r.data?.conflict){Object.values(r.data.current||{}).forEach(row=>remember("docks",row));showConflict("docks",r.data.current,args);}
-   return {data:null,error:{message:r.data?.message||"Dock action not applied.",code:r.data?.conflict?"EDIT_CONFLICT":"EDIT_REJECTED"}};
+   if(r.data?.conflict){Object.values(r.data.current||{}).forEach(row=>remember("docks",row));showConflict("docks",r.data.current);}
+   return {data:null,error:{message:r.data?.conflict?conflictMessage:(r.data?.message||"Dock action not applied."),code:r.data?.conflict?"EDIT_CONFLICT":"EDIT_REJECTED"}};
   }
   acceptOwn("docks",r.data.rows);
   for(const row of r.data.rows||[])if(pins.has(key("docks",row.id)))pins.set(key("docks",row.id),row);
