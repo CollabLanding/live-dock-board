@@ -558,6 +558,10 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
 .dock-button:not(.has-transfer-plan) .dock-transfer-label,
 #statusToggle.has-transfer-plan .status-heading-default,
 #statusToggle:not(.has-transfer-plan) #dockTransferPlan{display:none}
+.empty-availability{display:grid;gap:6px;margin-top:8px;font-size:13px;font-weight:700}
+.dock-button[data-empty-availability]::before{content:"";position:absolute;inset:0 0 auto;height:5px;border-radius:11px 11px 0 0;pointer-events:none;background:var(--empty-availability-bar)}
+.dock-button[data-empty-availability="In Use"]{--empty-availability-bar:#facc15}
+.dock-button[data-empty-availability="Available"]{--empty-availability-bar:#22c55e}
 .dock-transfer-label,#dockTransferPlan{white-space:pre-line;overflow-wrap:anywhere}
 #yardTransferActivity{max-height:180px;overflow:auto}
 #trailerActivitySplit{display:grid;place-items:center;height:14px;cursor:ns-resize;touch-action:none;user-select:none}
@@ -741,6 +745,13 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
               <div id="statusOptionGrid" class="status-option-grid" role="group" aria-label="Status / Estado"></div>
               <select id="statusSelect" class="hidden" aria-hidden="true" tabindex="-1"></select>
             </div>
+            <label class="empty-availability hidden" id="emptyAvailabilityWrap" for="emptyAvailability">Empty trailer availability / Disponibilidad del remolque vacío
+              <select id="emptyAvailability">
+                <option value="">Choose availability / Elija disponibilidad</option>
+                <option value="In Use">Empty-In Use / Vacío-En uso</option>
+                <option value="Available">Empty-Available / Vacío-Disponible</option>
+              </select>
+            </label>
             <label id="customStatusWrap" class="hidden">Custom text / Texto personalizado
               <input id="customStatusText" type="text" maxlength="28" placeholder="Text for dock square / Texto para el cuadro" autocomplete="off">
               <small style="display:block;margin-top:5px;color:var(--muted);font-size:11px">Maximum 28 characters / Máximo 28 caracteres</small>
@@ -797,6 +808,13 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
       <div>
         <div style="margin-bottom:8px;font-size:13px;font-weight:900">Status</div>
         <div id="batchStatusOptionGrid" class="status-option-grid" role="group" aria-label="Batch status"></div>
+        <label class="empty-availability hidden" id="batchEmptyAvailabilityWrap" for="batchEmptyAvailability">Empty trailer availability / Disponibilidad del remolque vacío
+              <select id="batchEmptyAvailability">
+                <option value="">Choose availability / Elija disponibilidad</option>
+                <option value="In Use">Empty-In Use / Vacío-En uso</option>
+                <option value="Available">Empty-Available / Vacío-Disponible</option>
+              </select>
+            </label>
         <label id="batchCustomWrap" class="hidden" style="display:block;margin-top:12px">Custom text
           <input id="batchCustomText" type="text" maxlength="28" placeholder="Status text" autocomplete="off">
           
@@ -928,6 +946,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
     ];
     function renderStatusChoices(){
       const current=statusSelect.value;
+      renderEmptyAvailability(emptyAvailability,current);
       statusOptionGrid.innerHTML="";
       for(const [value,label] of STATUS_OPTIONS){
         const meta=STATUS_META[value]||STATUS_META["Open Dock"];
@@ -968,6 +987,10 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
     };
     const safe=v=>String(v??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
     // The docks status constraint still uses the original storage value.
+    const emptyAvailability=$("emptyAvailability"),batchEmptyAvailability=$("batchEmptyAvailability");
+    function renderEmptyAvailability(input,status){
+      input.parentElement.classList.toggle("hidden",status!=="Empty Trailer");
+    }
     const storedDockStatus=status=>status==="Destruction"?"Out of Service":status;
     const normalizedStatus=s=>legacyStatus[s]||s||"Open Dock";
     const STATUS_BILINGUAL={
@@ -1624,6 +1647,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
         button.setAttribute("aria-pressed",String(value===batchStatusValue));
         button.addEventListener("click",()=>{
           batchStatusValue=value;
+          renderEmptyAvailability(batchEmptyAvailability,value);
           batchCustomWrap.classList.toggle("hidden",value!=="Custom");
           if(value==="Custom")setTimeout(()=>batchCustomText.focus(),0);
           renderBatchStatusChoices();
@@ -1668,6 +1692,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
       $("pasteBatchStatus").disabled=!access.can("update_status")||!readCopiedDockStatus();
       batchSelectedList.textContent=selected.map(d=>dockLabel(d)).join(" · ");
       batchStatusValue="";batchCustomText.value="";batchCustomWrap.classList.add("hidden");
+      batchEmptyAvailability.value="";renderEmptyAvailability(batchEmptyAvailability,batchStatusValue);
       batchInstructionValue="";batchMoveBuilding=null;batchClearInstruction=false;batchMessage.textContent="";
       renderBatchStatusChoices();renderBatchInstructionChoices();batchBackdrop.classList.remove("hidden");
     }
@@ -1700,6 +1725,15 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
 
       if(hasStatusChange){
         full.status=storedDockStatus(batchStatusValue);
+        if(batchStatusValue==="Empty Trailer"){
+          if(!batchEmptyAvailability.value){
+            batchMessage.style.color="#b91c1c";
+            batchMessage.textContent="Choose Empty-In Use or Empty-Available.";
+            batchEmptyAvailability.focus();
+            return;
+          }
+          full.empty_availability=batchEmptyAvailability.value;
+        }
         if(batchStatusValue==="Custom"){
           const custom=batchCustomText.value.trim();
           if(!custom){
@@ -2174,9 +2208,10 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
         b.type="button";b.className=`dock-button ${requestType==="Relocate"?"status-relocate":meta.cls}${batchSelectedDockIds.has(d.id)?" batch-selected":""}${requestType?" has-request":""}${requestType==="Seal Check"?" has-seal-check":""}`;b.dataset.dockId=String(d.id);if(d.building===200&&d.dock_number>=56&&d.dock_number<=58)b.classList.add("wall-slot");
         const moveAge=requestType==="Relocate"?null:moveAgeStyle(d);
         if(moveAge){b.classList.add("move-aging");b.style.background=moveAge.background}
+        if(st==="Empty Trailer"&&d.empty_availability)b.dataset.emptyAvailability=d.empty_availability;
         const flag=indicator?`<span class="dock-activity-flag ${indicator.flag}" title="${safe(indicator.status)}" aria-label="${safe(indicator.status)}"></span>`:"";
         b.innerHTML=`${flag}<div class="dock-number">${dockNumber(d.dock_number,d.building)}</div><div class="dock-status ${st==="Custom"?"custom-label":""}"><span class="dock-status-default">${safe(statusDisplay)}</span><span class="dock-transfer-label" data-no-translate></span></div>${moveLabel(d)?`<div class="dock-move">${safe(moveLabel(d))}</div>`:""}`;
-        b.dataset.dockStatus=statusDisplay;
+        b.dataset.dockStatus=st==="Empty Trailer"&&d.empty_availability?"Empty-"+d.empty_availability:statusDisplay;
         b.dataset.dockLabel=`Building ${d.building}, dock ${dockNumber(d.dock_number,d.building)}, [status]${moveLabel(d)?", "+moveLabel(d)+(moveAge?`, timer ${moveAge.paused?"paused at ":""}${Math.floor(moveAge.minutes)} minutes`:""):""}${indicator?", activity "+indicator.status:""}`;
         renderDockTransfer(b,d.id);
 
@@ -2307,16 +2342,17 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
     }
     $("copyBatchStatus").addEventListener("click",()=>{
       const selected=[...batchSelectedDockIds].map(id=>docks.get(id)).filter(Boolean);
-      let status=batchStatusValue,customText=status==="Custom"?batchCustomText.value.trim():"";
+      let status=batchStatusValue,customText=status==="Custom"?batchCustomText.value.trim():"",availability=batchEmptyAvailability.value;
       if(!status&&selected.length){
         status=normalizedStatus(selected[0].status);
+        availability=selected[0].empty_availability||"";
         customText=status==="Custom"?String(selected[0].custom_status_text||"").trim():"";
-        if(!selected.every(d=>normalizedStatus(d.status)===status&&(status!=="Custom"||String(d.custom_status_text||"").trim()===customText))){
+        if(!selected.every(d=>normalizedStatus(d.status)===status&&(status!=="Custom"||String(d.custom_status_text||"").trim()===customText)&&(status!=="Empty Trailer"||(d.empty_availability||"")===availability))){
           batchMessage.style.color="";batchMessage.textContent="Choose a status to copy.";return;
         }
       }
       if(!status||(status==="Custom"&&!customText)){batchMessage.textContent="Choose a status to copy.";return}
-      copiedDockStatus={status,customText};
+      copiedDockStatus={status,customText,availability:status==="Empty Trailer"?availability:""};
       try{sessionStorage.setItem("ltb-copied-dock-status",JSON.stringify(copiedDockStatus))}catch{}
       $("pasteBatchStatus").disabled=!access.can("update_status");
       batchMessage.style.color="";batchMessage.textContent="Status copied.";
@@ -2325,19 +2361,20 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
       if(!access.can("batch_updates")||!access.can("update_status"))return;
       const copied=readCopiedDockStatus();if(!copied)return;
       batchStatusValue=copied.status;batchCustomText.value=copied.customText;
+      batchEmptyAvailability.value=copied.availability||"";renderEmptyAvailability(batchEmptyAvailability,batchStatusValue);
       batchCustomWrap.classList.toggle("hidden",copied.status!=="Custom");
       renderBatchStatusChoices();batchMessage.style.color="";batchMessage.textContent="Status pasted. Click Update Selected to save.";
     });
     let copiedDockStatus=null;
     function readCopiedDockStatus(){
-      try{const value=JSON.parse(sessionStorage.getItem("ltb-copied-dock-status")||"null");if(value?.status)value.status=normalizedStatus(value.status);if(value&&STATUS_OPTIONS.some(([status])=>status===value.status)&&(value.status!=="Custom"||String(value.customText||"").trim()))return {status:value.status,customText:value.status==="Custom"?String(value.customText).slice(0,28):""}}catch{}
+      try{const value=JSON.parse(sessionStorage.getItem("ltb-copied-dock-status")||"null");if(value?.status)value.status=normalizedStatus(value.status);if(value&&STATUS_OPTIONS.some(([status])=>status===value.status)&&(value.status!=="Custom"||String(value.customText||"").trim()))return {status:value.status,customText:value.status==="Custom"?String(value.customText).slice(0,28):"",availability:["In Use","Available"].includes(value.availability)?value.availability:""}}catch{}
       return copiedDockStatus;
     }
     $("copyDockStatus").addEventListener("click",()=>{
       if(!selectedDockId)return;
       const status=statusSelect.value,customText=status==="Custom"?customStatusText.value.trim():"";
       if(status==="Custom"&&!customText){modalMessage.textContent="Enter custom status text before copying.";return}
-      copiedDockStatus={status,customText};
+      copiedDockStatus={status,customText,availability:status==="Empty Trailer"?emptyAvailability.value:""};
       try{sessionStorage.setItem("ltb-copied-dock-status",JSON.stringify(copiedDockStatus))}catch{}
       $("pasteDockStatus").disabled=!access.can("update_status");
       modalMessage.style.color="";modalMessage.textContent="Status copied.";
@@ -2346,6 +2383,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
       if(!selectedDockId||!access.can("update_status"))return;
       const copied=readCopiedDockStatus();if(!copied)return;
       statusSelect.value=copied.status;customStatusText.value=copied.customText;
+      emptyAvailability.value=copied.availability||"";
       customStatusWrap.classList.toggle("hidden",copied.status!=="Custom");
       renderStatusChoices();statusPanel.classList.remove("hidden");
       modalMessage.style.color="";modalMessage.textContent="Status pasted. Click Update to save.";
@@ -2364,6 +2402,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
       renderDockTransferPlan(id);
 
       statusSelect.value=initialStatus;
+      emptyAvailability.value=d.empty_availability||"";
       renderStatusChoices();
       customStatusText.value=initialStatus==="Custom"?initialCustomStatusText:"";
       customStatusWrap.classList.toggle("hidden",initialStatus!=="Custom");
@@ -2392,6 +2431,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
           const savedCustom=String(data.custom_status_text||"");
 
           statusSelect.value=data.status;initialStatus=data.status;initialCustomStatusText=savedCustom;
+          emptyAvailability.value=data.empty_availability||"";
           renderStatusChoices();
           customStatusText.value=data.status==="Custom"?savedCustom:"";
           customStatusWrap.classList.toggle("hidden",data.status!=="Custom");
@@ -2465,6 +2505,17 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
       }
       const newStatus=relocate?currentStatus:statusSelect.value,payload={};
       const statusChanged=newStatus!==currentStatus;
+      if(!relocate&&newStatus==="Empty Trailer"){
+        if(!emptyAvailability.value&&(statusChanged||current.empty_availability)){
+          modalMessage.style.color="#b91c1c";
+          modalMessage.textContent="Choose Empty-In Use or Empty-Available.";
+          emptyAvailability.focus();
+          return;
+        }
+        if(emptyAvailability.value&&(emptyAvailability.value!==current.empty_availability||statusChanged)){
+          payload.empty_availability=emptyAvailability.value;
+        }
+      }
       const typedCustom=customStatusText.value.trim();
       const currentCustom=String(current.custom_status_text||"");
       let customChanged=false;
@@ -2541,14 +2592,14 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
       const instructionWillChange=groupWillChange||("instruction_type" in payload||"move_to_building" in payload||"move_to_dock_number" in payload)
         &&!sameInstruction(currentInstructionType,current.move_to_building,current.move_to_dock_number,nextInstructionType,nextBuilding,nextDock);
 
-      if(!statusChanged&&!customChanged&&!instructionWillChange){
+      if(!statusChanged&&!customChanged&&!instructionWillChange&&!("empty_availability" in payload)){
         modalMessage.style.color="#64748b";modalMessage.textContent="No changes selected / No se seleccionaron cambios.";return;
       }
       if(!await confirmDownedTrailers(instructionWillChange?"Update dock / request move":"Update dock status",[selectedDockId,...destinationDockIds(nextBuilding,nextDock)]))return;
       const saved=await updateSelected(payload,"Update saved / Actualización guardada.");
       if(saved){
         if(instructionWillChange&&payload.instruction_type)playSound("move");
-        else if(statusChanged||customChanged)playSound("status");
+        else if(statusChanged||customChanged||"empty_availability" in payload)playSound("status");
         closeModal();
       }
     }
@@ -2711,7 +2762,8 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
     }
     function hasDockStatusChange(h){
       return normalizedStatus(h.old_status)!==normalizedStatus(h.new_status)
-        ||String(h.old_custom_status_text||"")!==String(h.new_custom_status_text||"");
+        ||String(h.old_custom_status_text||"")!==String(h.new_custom_status_text||"")
+        ||(h.old_empty_availability||null)!==(h.new_empty_availability||null);
     }
     function visibleHistory(items){
       const completions=items.filter(h=>h.activity_status==="Done"&&h.activity_status_changed_at).map(h=>({
@@ -2724,9 +2776,9 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
         if(isInstructionAssignment(h)){
           const completion=h.activity_status==="Done"?[h]:[];
           if(!hasDockStatusChange(h))return completion;
-          const {id,building,dock_number,changed_at,changed_by_email,old_status,new_status,old_custom_status_text,new_custom_status_text}=h;
+          const {id,building,dock_number,changed_at,changed_by_email,old_status,new_status,old_custom_status_text,new_custom_status_text,old_empty_availability,new_empty_availability}=h;
           return [{id:"status-"+id,sourceId:id,statusOnly:true,building,dock_number,changed_at,changed_by_email,
-            old_status,new_status,old_custom_status_text,new_custom_status_text},...completion];
+            old_status,new_status,old_custom_status_text,new_custom_status_text,old_empty_availability,new_empty_availability},...completion];
         }
         if(h.activity_status==="Done")return [h];
         if(isEmptyRequest(h))return [];
@@ -2742,8 +2794,8 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
       list.innerHTML=items.map(h=>{
         const parts=[];const oldS=normalizedStatus(h.old_status),newS=normalizedStatus(h.new_status);
         const oldCustom=String(h.old_custom_status_text||""),newCustom=String(h.new_custom_status_text||"");
-        const oldStatusLabel=oldS==="Custom"?(oldCustom||"CUSTOM"):(STATUS_META[oldS]?.short||oldS);
-        const newStatusLabel=newS==="Custom"?(newCustom||"CUSTOM"):(STATUS_META[newS]?.short||newS);
+        const oldStatusLabel=oldS==="Custom"?(oldCustom||"CUSTOM"):(oldS==="Empty Trailer"&&h.old_empty_availability?"Empty-"+h.old_empty_availability:STATUS_META[oldS]?.short||oldS);
+        const newStatusLabel=newS==="Custom"?(newCustom||"CUSTOM"):(newS==="Empty Trailer"&&h.new_empty_availability?"Empty-"+h.new_empty_availability:STATUS_META[newS]?.short||newS);
         if(hasDockStatusChange(h))parts.push(pending?safe(newStatusLabel):`Status: ${safe(oldStatusLabel)} → ${safe(newStatusLabel)}`);
 
         const oldInstruction=historyInstructionLabel(h,"old");
