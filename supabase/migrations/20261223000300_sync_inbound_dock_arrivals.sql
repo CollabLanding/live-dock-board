@@ -1,0 +1,125 @@
+alter table dock_private.inbound_transfer_docks add column applied_arrival_at timestamptz;
+
+CREATE OR REPLACE FUNCTION public.receive_transfer_trailer_events(p_events jsonb, p_signature text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+ secret text; e record; prior dock_private.transfer_trailer_moves%rowtype;
+ d public.docks%rowtype; attachment bigint; attachment_time timestamptz; cleared_at timestamptz; loaded_at timestamptz;
+begin
+ select decrypted_secret into secret from vault.decrypted_secrets where name='transfer_trailer_bridge';
+ if secret is null or p_signature is distinct from
+   pg_catalog.encode(extensions.hmac(p_events::text,secret,'sha256'),'hex') then
+   raise exception 'Invalid transfer event signature' using errcode='42501';
+ end if;
+ if jsonb_typeof(p_events) is distinct from 'array' or jsonb_array_length(p_events)>50 then
+   raise exception 'Invalid transfer event batch';
+ end if;
+ perform pg_advisory_xact_lock(67359821);
+ for e in select * from jsonb_to_recordset(p_events) as x(
+  event_id bigint, transfer_id uuid, event_type text, building int, dock_number int,
+  move_number bigint, driver text, destination text, scheduled_date date, occurred timestamptz, origin text, transfer_status text,
+  arrival_confirmed boolean, load_number text)
+  order by event_id
+ loop
+   if e.event_type in ('inbound_plan','inbound_remove') then
+     insert into dock_private.inbound_transfer_docks as current_plan
+       (transfer_id,event_id,dock_id,move_number,driver,origin,destination,scheduled_date,transfer_status,active)
+     select e.transfer_id,e.event_id,(select id from public.docks where building=e.building and dock_number=e.dock_number),
+       e.move_number,e.driver,e.origin,e.destination,e.scheduled_date,e.transfer_status,e.event_type='inbound_plan'
+     on conflict(transfer_id) do update set event_id=excluded.event_id,dock_id=excluded.dock_id,
+       move_number=excluded.move_number,driver=excluded.driver,origin=excluded.origin,destination=excluded.destination,
+       scheduled_date=excluded.scheduled_date,transfer_status=excluded.transfer_status,
+       active=excluded.active and current_plan.applied_arrival_at is null
+     where current_plan.event_id<excluded.event_id;
+     if found and e.arrival_confirmed and e.transfer_status in ('On Site','Delivered')
+         and e.occurred is not null and not exists (
+           select 1 from dock_private.inbound_transfer_docks
+           where transfer_id=e.transfer_id and applied_arrival_at is not null
+         ) then
+       update public.docks
+       set status='Loaded',load_number=coalesce(e.load_number,e.move_number::text),
+         destination=e.destination,updated_by=null,updated_by_email=null
+       where building=e.building and dock_number=e.dock_number and status='Open Dock'
+         and not is_hidden and trailer_number is null and instruction_type is null
+         and move_to_building is null and updated_at<=e.occurred
+       returning id,updated_at into d.id,loaded_at;
+       if found then
+         update dock_private.inbound_transfer_docks
+         set active=false,applied_arrival_at=e.occurred where transfer_id=e.transfer_id;
+         update public.dock_history set transfer_move_number=e.move_number,transfer_driver_name=e.driver
+         where id=(select h.id from public.dock_history h
+           where h.dock_id=d.id and h.changed_at=loaded_at
+             and h.old_status='Open Dock' and h.new_status='Loaded'
+           order by h.id desc limit 1);
+       end if;
+     end if;
+     continue;
+   end if;
+   select * into prior from dock_private.transfer_trailer_moves where transfer_id=e.transfer_id;
+   if prior.event_id>=e.event_id then continue; end if;
+   if e.event_type='plan' then
+     if prior.departed_at is not null then continue; end if;
+     if prior.state='planned' and (prior.building,prior.dock_number)=(e.building,e.dock_number) then
+       update dock_private.transfer_trailer_moves set event_id=e.event_id,driver=e.driver,
+         destination=e.destination,scheduled_date=e.scheduled_date,updated_at=e.occurred where transfer_id=e.transfer_id;
+       continue;
+     end if;
+     select * into d from public.docks where building=e.building and dock_number=e.dock_number for update;
+     select id,changed_at into attachment,attachment_time from public.trailer_activity
+       where dock_id=d.id order by id desc limit 1;
+     insert into dock_private.transfer_trailer_moves
+       values(e.transfer_id,e.event_id,d.id,e.building,e.dock_number,e.move_number,e.driver,e.destination,
+         e.scheduled_date,case when attachment_time<=e.occurred then d.trailer_number end,attachment,
+         'planned',null,null,e.occurred)
+     on conflict(transfer_id) do update set event_id=excluded.event_id,dock_id=excluded.dock_id,
+       building=excluded.building,dock_number=excluded.dock_number,driver=excluded.driver,
+       destination=excluded.destination,scheduled_date=excluded.scheduled_date,trailer_number=excluded.trailer_number,
+       assignment_event=excluded.assignment_event,state='planned',updated_at=excluded.updated_at;
+   elsif e.event_type='depart' then
+     if prior.departed_at is not null then continue; end if;
+     if prior.state='planned' and (prior.building,prior.dock_number)=(e.building,e.dock_number) then
+       select * into d from public.docks where id=prior.dock_id for update;
+       select id into attachment from public.trailer_activity where dock_id=d.id order by id desc limit 1;
+       if d.id is not null and d.trailer_number is not distinct from prior.trailer_number
+           and attachment is not distinct from prior.assignment_event
+           and d.instruction_type is null
+           and (prior.trailer_number is not null or d.updated_at<=e.occurred) then
+         update public.docks set status='Open Dock', trailer_number=null, load_number=null, carrier=null,
+           destination=null, scheduled_departure=null, custom_status_text=null,
+           updated_by=null, updated_by_email=null where id=d.id returning updated_at into cleared_at;
+         if d.status is distinct from 'Open Dock' then
+           update public.dock_history set transfer_move_number=e.move_number,transfer_driver_name=coalesce(e.driver,prior.driver)
+           where id=(select h.id from public.dock_history h
+             where h.dock_id=d.id and h.changed_at=cleared_at and h.old_status=d.status
+                and h.new_status='Open Dock' and h.changed_by is null and h.changed_by_email is null
+             order by h.id desc limit 1);
+         end if;
+         update dock_private.transfer_trailer_moves set event_id=e.event_id,state='departed',
+           departed_at=e.occurred,updated_at=e.occurred,destination=e.destination,driver=e.driver where transfer_id=e.transfer_id;
+         continue;
+       end if;
+     end if;
+     insert into dock_private.transfer_trailer_moves
+       (transfer_id,event_id,building,dock_number,move_number,driver,destination,scheduled_date,state,updated_at)
+       values(e.transfer_id,e.event_id,e.building,e.dock_number,e.move_number,e.driver,e.destination,
+         e.scheduled_date,'review',e.occurred)
+     on conflict(transfer_id) do update set event_id=excluded.event_id,state='review',updated_at=excluded.updated_at;
+   elsif e.event_type='arrive' then
+     update dock_private.transfer_trailer_moves set event_id=e.event_id,
+       state=case when departed_at is not null then 'arrived' else state end,
+       arrived_at=case when departed_at is not null then coalesce(arrived_at,e.occurred) end,updated_at=e.occurred
+       where transfer_id=e.transfer_id;
+   elsif e.event_type in ('cancel','remove') then
+     update dock_private.transfer_trailer_moves set event_id=e.event_id,
+       state=case when departed_at is null then 'removed'
+                  when e.event_type='cancel' and arrived_at is null then 'cancelled_after_departure'
+                  else state end,updated_at=e.occurred
+       where transfer_id=e.transfer_id;
+   end if;
+ end loop;
+end
+$function$;
