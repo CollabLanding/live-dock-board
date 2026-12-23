@@ -997,7 +997,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
       }
     }
 
-    const showLogin=()=>{pendingRequests=[];requestFetchVersion++;renderRequests();delete boardScreen.dataset.yardRole;placeActivityPanels();chatTyping.stop();$("authLoading").classList.add("hidden");loginScreen.classList.remove("hidden");boardScreen.classList.add("hidden")};
+    const showLogin=()=>{pendingRequests=[];requestQueueLoaded=false;requestFetchVersion++;renderRequests();delete boardScreen.dataset.yardRole;placeActivityPanels();chatTyping.stop();$("authLoading").classList.add("hidden");loginScreen.classList.remove("hidden");boardScreen.classList.add("hidden")};
     const showBoard=()=>{boardScreen.classList.remove("yard-loading");$("authLoading").classList.add("hidden");loginScreen.classList.add("hidden");boardScreen.classList.remove("hidden")};
 
     function applyTheme(theme,save=true){
@@ -1074,7 +1074,13 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
       if(!soundEnabled)return;
       const ctx=unlockAudio();
       if(!ctx||ctx.state!=="running")return;
-      if(kind==="move"){
+      if(kind==="new-request"){
+        // Pair each wooden-bar fundamental with a short, quieter overtone.
+        scheduleTone(ctx,1046.5,0,.15,.72);
+        scheduleTone(ctx,1046.5*3.9,0,.042,.13);
+        scheduleTone(ctx,1318.51,.095,.19,.68);
+        scheduleTone(ctx,1318.51*3.9,.095,.042,.11);
+      }else if(kind==="move"){
         scheduleTone(ctx,659.25,0,.11,.6,"sine");
         scheduleTone(ctx,880,.12,.16,.72,"sine");
       }else if(kind==="ontheway"){
@@ -1383,6 +1389,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
     }
     const requestsList=$("requestsList");
     let pendingRequests=[],requestFetchVersion=0,historyRefreshQueued=false;
+    let requestQueueLoaded=false;
     let requestDrag=null,savingRequestOrder=false;
     const canReorderRequests=()=>access.can("view_activity")&&access.can("reorder_requests");
     async function loadRequests(){
@@ -1395,6 +1402,11 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
         console.error(error);return;
       }
       const next=data||[];
+      if(requestQueueLoaded){
+        const previousIds=new Set(pendingRequests.map(row=>String(row.id)));
+        if(next.some(row=>!previousIds.has(String(row.id))))playSound("new-request");
+      }
+      requestQueueLoaded=true;
       if(next.length&&JSON.stringify(next)===JSON.stringify(pendingRequests)&&requestsList.firstElementChild
         &&Boolean(requestsList.querySelector(".request-grip"))===canReorderRequests())return;
       pendingRequests=next;
