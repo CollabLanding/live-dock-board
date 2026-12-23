@@ -879,7 +879,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
 <script src="table-sort.js?v=20261013"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="dock-voice.js?v=20261202-swap"></script>
-<script src="edit-guard.js?v=20261016-rapid-saves"></script>
+<script src="edit-guard.js?v=quiet-conflicts"></script>
 <script src="access-control.js?v=20261204-chat-users"></script>
 <script>
 (async()=>{
@@ -1873,7 +1873,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
           if(dock)dock.is_hidden=wasHidden;
         }
         renderEverything();
-        alert((hidden?"Could not hide dock(s): ":"Could not unhide dock(s): ")+error.message);
+        if(error.code!=="EDIT_CONFLICT")alert((hidden?"Could not hide dock(s): ":"Could not unhide dock(s): ")+error.message);
         return false;
       }
 
@@ -1916,7 +1916,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
       if(error){
         pendingSealCompletionDockIds.delete(dockId);
         if(button)button.disabled=false;
-        alert("Could not complete Seal Check: "+error.message);
+        if(error.code!=="EDIT_CONFLICT")alert("Could not complete Seal Check: "+error.message);
         return;
       }
       playSound("done");
@@ -2139,7 +2139,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
         selectedTrailerNumber=null;
         await loadDocks();
         return true;
-      }catch(err){onError("Could not assign trailer: "+err.message);return false}
+      }catch(err){if(err.code!=="EDIT_CONFLICT")onError("Could not assign trailer: "+err.message);return false}
     }
     function appendTrailerTarget(cell,d){
       const target=document.createElement("button"),number=String(d.trailer_number||"").trim();
@@ -2941,7 +2941,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
         const {error}=await supabase.rpc("respond_dock_activity",{p_history_id:historyId,p_status:status});if(error)throw error;
         activityStatusCache.set(historyId,status);pendingLocalActivitySounds.delete(soundKey);const sound=activitySoundKind(status);if(sound)playSound(sound);expandedActivityId=historyId;
         await Promise.all([loadDocks(),loadHistory(),loadActivityIndicators()]);
-      }catch(error){pendingLocalActivitySounds.delete(soundKey);alert("Could not update activity: "+error.message)}
+      }catch(error){pendingLocalActivitySounds.delete(soundKey);if(error.code!=="EDIT_CONFLICT")alert("Could not update activity: "+error.message)}
     }
     async function saveRequestOrder(id,targetId,after){
       const previous=pendingRequests.map(row=>String(row.id));
