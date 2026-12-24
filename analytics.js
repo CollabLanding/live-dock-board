@@ -22,7 +22,7 @@ const metrics={
 const fieldIds=["metric","chartType","grain","analyticsStart","analyticsEnd","analyticsBuilding","analyticsDock","analyticsCategory"];
 const reportForm=$("analyticsFilters"),canvas=$("analyticsCanvas"),ctx=canvas.getContext("2d");
 const message=text=>{$("analyticsMessage").textContent=text;};
-let user=null,request=0,report=null,periods=[],labels=[],selected=-1,recordPage=0;
+let user=null,request=0,report=null,periods=[],labels=[],selected=-1,selectedPie=null,recordPage=0;
 const hourLabel=new Intl.DateTimeFormat("en",{timeZone:zone,hour:"numeric"});
 const hourDetail=new Intl.DateTimeFormat("en",{timeZone:zone,month:"short",day:"numeric",hour:"numeric",timeZoneName:"short"});
 const rangeDateFmt=new Intl.DateTimeFormat("en",{month:"short",day:"numeric",timeZone:"UTC"});
@@ -97,14 +97,16 @@ const hourlyRangeMessage="Choose up to "+hourlyDays+" days for hourly grouping."
 function renderReport(){
  if(!report)return;
  const current=filters(),metric=report.filters.metric;
- if(exceedsHourlyRange(current.grain,report.filters.analyticsStart,report.filters.analyticsEnd)){
+ const pie=current.chartType==="pie";
+ if(!pie&&exceedsHourlyRange(current.grain,report.filters.analyticsStart,report.filters.analyticsEnd)){
   message(hourlyRangeMessage);return;
  }
  message(metric==="dock-hours"?"Unknown means there is no recorded status for that time."
    :metric==="request-time"?"Average time from request creation to Done, grouped by completion date.":"");
  const rows=report.rows.filter(row=>!current.analyticsCategory||(row.category||"Unknown")===current.analyticsCategory);
  report.visible=rows;
- periods=buildPeriods(report.filters.analyticsStart,report.filters.analyticsEnd,current.grain);
+ periods=pie?[{start:midnight(report.filters.analyticsStart),end:midnight(iso(utcDate(report.filters.analyticsEnd)+day)),items:[]}]
+  :buildPeriods(report.filters.analyticsStart,report.filters.analyticsEnd,current.grain);
  for(const period of periods)periodValues(rows,period,metric);
  labels=[...new Set(rows.map(row=>row.category||"Unknown"))].sort();
  const total=metric==="request-time"?(rows.length?rows.reduce((sum,row)=>sum+Number(row.detail)/60,0)/rows.length:null)
@@ -116,11 +118,59 @@ function renderReport(){
   const span=document.createElement("span"),swatch=document.createElement("i");
   swatch.style.background=color(label,index);span.append(swatch,label);$("analyticsLegend").append(span);
  });
- selected=-1;recordPage=0;drawChart();renderRecords();
+ selected=-1;selectedPie=null;recordPage=0;drawChart();renderRecords();
 }
 const color=(label,index)=>label==="Unknown"?"#82909e":palette[index%palette.length];
+function drawPieChart(){
+ const width=Math.max(1,$("analyticsPlot").parentElement.clientWidth),height=310;
+ const ratio=window.devicePixelRatio||1,cx=width/2,cy=height/2,radius=Math.max(1,Math.min(cx-12,cy-12));
+ $("analyticsPlot").style.width=width+"px";
+ canvas.style.width=width+"px";canvas.style.height=height+"px";
+ canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);
+ ctx.setTransform(ratio,0,0,ratio,0,0);
+ const bucket=periods[0],total=bucket.total,turn=2*Math.PI;
+ let angle=0;
+ const slices=labels.flatMap((label,index)=>{
+  const value=bucket.values.get(label)||0;
+  if(value<=0||!total)return [];
+  const start=angle,end=angle+turn*value/total;
+  angle=end;
+  return [{label,index,value,start,end}];
+ });
+ for(const slice of slices){
+  ctx.globalAlpha=selectedPie===null||selectedPie===slice.label?1:.35;
+  ctx.fillStyle=color(slice.label,slice.index);
+  ctx.beginPath();ctx.moveTo(cx,cy);
+  ctx.arc(cx,cy,radius,slice.start-Math.PI/2,slice.end-Math.PI/2);
+  ctx.closePath();ctx.fill();
+ }
+ ctx.globalAlpha=1;
+ function choose(label,focus=false){
+  selectedPie=selectedPie===label?null:label;
+  recordPage=0;drawPieChart();renderRecords();
+  if(focus)[...$("analyticsLegend").children].find(button=>button.dataset.category===label)?.focus();
+ }
+ $("analyticsBuckets").replaceChildren();
+ $("analyticsLegend").replaceChildren(...slices.map(slice=>{
+  const button=document.createElement("button"),swatch=document.createElement("i");
+  button.type="button";button.className="analytics-pie-key";button.dataset.category=slice.label;
+  button.setAttribute("aria-pressed",String(selectedPie===slice.label));
+  swatch.style.background=color(slice.label,slice.index);swatch.setAttribute("aria-hidden","true");
+  button.append(swatch,slice.label+" · "+numberFmt.format(slice.value)+" "+metrics[report.filters.metric].unit+" ("+numberFmt.format(slice.value/total*100)+"%)");
+  button.onclick=()=>choose(slice.label,true);
+  return button;
+ }));
+ canvas.onclick=event=>{
+  const rect=canvas.getBoundingClientRect(),x=event.clientX-rect.left-cx,y=event.clientY-rect.top-cy;
+  if(Math.hypot(x,y)>radius)return;
+  const theta=(Math.atan2(y,x)+Math.PI/2+turn)%turn;
+  const slice=slices.find(segment=>theta>=segment.start&&theta<segment.end);
+  if(slice)choose(slice.label);
+ };
+}
 function drawChart(){
  if(!report||!periods.length)return;
+ if($("chartType").value==="pie"){drawPieChart();return;}
  const width=Math.max($("analyticsPlot").parentElement.clientWidth,62+periods.length*42);
  const timeline=$("chartType").value==="timeline",height=timeline?Math.max(265,labels.length*22+40):265;
  const left=58, right=10, bottom=height-30, top=15, step=(width-left-right)/periods.length;
@@ -189,7 +239,7 @@ function selectPeriod(index,focus){
 function renderRecords(){
  const metric=report.filters.metric;
  const period=periods[selected];
- const items=period?period.items:report.visible.map(row=>({
+ const items=period?period.items:report.visible.filter(row=>selectedPie===null||(row.category||"Unknown")===selectedPie).map(row=>({
   row,amount:metric==="dock-hours"?(Date.parse(row.ended_at)-Date.parse(row.started_at))/3600000
    :metric==="request-time"?Number(row.detail)/60:null
  }));
@@ -204,18 +254,19 @@ function renderRecords(){
   }
   return tr;
  }));
- $("analyticsRecordsTitle").textContent=period?"Records · "+(period.detail||period.label):"Records";
+ $("analyticsRecordsTitle").textContent=period?"Records · "+(period.detail||period.label):selectedPie===null?"Records":"Records · "+selectedPie;
  $("analyticsRecordCount").textContent=items.length?(start+1)+"–"+Math.min(start+size,items.length)+" of "+items.length:"No records";
  $("analyticsPrevious").disabled=recordPage===0;
  $("analyticsNext").disabled=start+size>=items.length;
- $("analyticsClear").hidden=!period;
+ $("analyticsClear").hidden=!period&&selectedPie===null;
+ $("analyticsClear").textContent=selectedPie===null?"Show all periods":"Show all categories";
 }
 async function loadReport(){
  if(!user)return;
  const options=filters(),token=++request;
  if(!options.analyticsStart||!options.analyticsEnd||options.analyticsEnd<options.analyticsStart
     ||utcDate(options.analyticsEnd)-utcDate(options.analyticsStart)>365*day){message("Choose a date range of up to 366 days.");return;}
- if(exceedsHourlyRange(options.grain,options.analyticsStart,options.analyticsEnd)){message(hourlyRangeMessage);return;}
+ if(options.chartType!=="pie"&&exceedsHourlyRange(options.grain,options.analyticsStart,options.analyticsEnd)){message(hourlyRangeMessage);return;}
  message("Loading records…");
  try{
   const rows=[];
@@ -236,7 +287,7 @@ function syncChartOptions(){
  const metric=$("metric").value;
  for(const option of $("chartType").options){
   option.disabled=(option.value==="timeline"&&metric!=="dock-changes")
-   ||(option.value==="stacked"&&metric==="request-time");
+   ||(["stacked","pie"].includes(option.value)&&metric==="request-time");
  }
  if($("chartType").selectedOptions[0]?.disabled)$("chartType").value=metrics[metric].chart;
 }
@@ -245,7 +296,10 @@ $("metric").onchange=()=>{$("chartType").value=metrics[$("metric").value].chart;
 for(const id of ["chartType","grain","analyticsCategory"])$(id).onchange=()=>{
  if(report&&report.filters.metric===$("metric").value)renderReport();
 };
-$("analyticsClear").onclick=()=>selectPeriod(-1,false);
+$("analyticsClear").onclick=()=>{
+ selectedPie=null;
+ selectPeriod(-1,false);
+};
 $("analyticsPrevious").onclick=()=>{recordPage--;renderRecords();};
 $("analyticsNext").onclick=()=>{recordPage++;renderRecords();};
 $("analyticsPreset").onchange=()=>{

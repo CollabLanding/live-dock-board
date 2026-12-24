@@ -163,6 +163,8 @@ body{height:100dvh;overflow:hidden}
 #analyticsBuckets button[aria-pressed="true"]{outline:2px solid var(--accent)}
 #analyticsLegend{display:flex;gap:8px 15px;flex-wrap:wrap;margin:10px 0;font-size:12px}
 #analyticsLegend span{display:inline-flex;align-items:center;gap:5px}
+#analyticsLegend .analytics-pie-key{display:inline-flex;align-items:center;gap:6px;font-size:12px}
+#analyticsLegend .analytics-pie-key[aria-pressed="true"]{outline:2px solid var(--accent)}
 #analyticsLegend i{width:10px;height:10px;border-radius:2px}
 .analytics-records th,.analytics-records td{white-space:nowrap}
 #analyticsTotal{font-size:24px;font-weight:900;font-variant-numeric:tabular-nums}
@@ -191,7 +193,7 @@ body{height:100dvh;overflow:hidden}
   <section class="panel">
    <form id="analyticsFilters" class="analysis-controls">
     <label>Metric<select id="metric"><option value="dock-hours">Time in dock status</option><option value="dock-changes">Dock status changes</option><option value="request-time">Request turnaround</option><option value="request-count">Requests created</option><option value="trailer-activity">Trailer activity</option></select></label>
-    <label>Chart<select id="chartType"><option value="stacked">Stacked bar</option><option value="bar">Bar</option><option value="line">Line</option><option value="timeline">Timeline</option></select></label>
+    <label>Chart<select id="chartType"><option value="stacked">Stacked bar</option><option value="bar">Bar</option><option value="line">Line</option><option value="pie">Pie</option><option value="timeline">Timeline</option></select></label>
     <label>Group by<select id="grain"><option value="day">Day</option><option value="hour">Hour</option><option value="week">Week</option><option value="month">Month</option></select></label>
     <label>Start date<input id="analyticsStart" type="date" required></label>
     <label>End date<input id="analyticsEnd" type="date" required></label>
@@ -210,7 +212,7 @@ body{height:100dvh;overflow:hidden}
    <div class="analytics-row"><h2 id="analyticsTitle">Analytics</h2><strong id="analyticsTotal"></strong></div>
    <p id="analyticsMessage" role="status" class="notice"></p>
    <div class="analytics-chart-scroll" tabindex="0" role="region" aria-label="Scrollable chart"><div class="analytics-plot" id="analyticsPlot">
-    <canvas id="analyticsCanvas" height="265" aria-label="Analytics chart. Use the date buttons below to filter records."></canvas>
+    <canvas id="analyticsCanvas" height="265" aria-label="Analytics chart. Use the chart labels or legend buttons to filter records."></canvas>
     <div id="analyticsBuckets" aria-label="Chart periods"></div>
    </div></div>
    <div id="analyticsLegend"></div>
@@ -224,5 +226,5 @@ body{height:100dvh;overflow:hidden}
 </div>
 </div></div></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="analytics.js?v=20261224-hourly"></script>
+<script src="analytics.js?v=20261224-pie"></script>
 </body></html>
