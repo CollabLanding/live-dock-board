@@ -6,7 +6,7 @@ window.YardAccountAuth=sb.auth;
 const $=id=>document.getElementById(id);
 const REMEMBER="live-trailer-board-remembered-session-v1",TAB="live-trailer-board-tab-session-v1";
 function remember(session){if(!session)return;const snap={access_token:session.access_token,refresh_token:session.refresh_token};try{const storage=localStorage.getItem(REMEMBER)?localStorage:sessionStorage,key=storage===localStorage?REMEMBER:TAB;storage.setItem(key,JSON.stringify(snap))}catch{}}
-const zone="America/Chicago", day=86400000;
+const zone="America/Chicago", day=86400000, hour=3600000, hourlyDays=7;
 const dateFmt=new Intl.DateTimeFormat("en-CA",{timeZone:zone,year:"numeric",month:"2-digit",day:"2-digit"});
 const zoneFmt=new Intl.DateTimeFormat("en",{timeZone:zone,timeZoneName:"longOffset"});
 const timeFmt=new Intl.DateTimeFormat(undefined,{timeZone:zone,dateStyle:"medium",timeStyle:"short"});
@@ -23,6 +23,8 @@ const fieldIds=["metric","chartType","grain","analyticsStart","analyticsEnd","an
 const reportForm=$("analyticsFilters"),canvas=$("analyticsCanvas"),ctx=canvas.getContext("2d");
 const message=text=>{$("analyticsMessage").textContent=text;};
 let user=null,request=0,report=null,periods=[],labels=[],selected=-1,recordPage=0;
+const hourLabel=new Intl.DateTimeFormat("en",{timeZone:zone,hour:"numeric"});
+const hourDetail=new Intl.DateTimeFormat("en",{timeZone:zone,month:"short",day:"numeric",hour:"numeric",timeZoneName:"short"});
 const rangeDateFmt=new Intl.DateTimeFormat("en",{month:"short",day:"numeric",timeZone:"UTC"});
 const iso=ms=>new Date(ms).toISOString().slice(0,10);
 const utcDate=key=>Date.parse(key+"T00:00:00Z");
@@ -48,6 +50,14 @@ function categories(rows,value){
 function buildPeriods(start,end,grain){
  const result=[];
  const finish=utcDate(end)+day;
+ if(grain==="hour"){
+  const endAt=midnight(iso(finish));
+  for(let cursor=midnight(start);cursor<endAt;cursor+=hour){
+   result.push({label:hourLabel.format(cursor),detail:hourDetail.format(cursor),
+    start:cursor,end:cursor+hour,items:[],values:new Map()});
+  }
+  return result;
+ }
  for(let cursor=utcDate(start);cursor<finish;){
   const date=new Date(cursor);
   const boundary=grain==="month"?Date.UTC(date.getUTCFullYear(),date.getUTCMonth()+1,1)
@@ -80,9 +90,18 @@ function periodValues(rows,period,metric){
  period.total=metric==="request-time"?(period.items.length?period.items.reduce((s,item)=>s+item.amount,0)/period.items.length:null)
   :[...period.values.values()].reduce((sum,value)=>sum+value,0);
 }
+function exceedsHourlyRange(grain,start,end){
+ return grain==="hour"&&utcDate(end)-utcDate(start)>=(hourlyDays*day);
+}
+const hourlyRangeMessage="Choose up to "+hourlyDays+" days for hourly grouping.";
 function renderReport(){
  if(!report)return;
  const current=filters(),metric=report.filters.metric;
+ if(exceedsHourlyRange(current.grain,report.filters.analyticsStart,report.filters.analyticsEnd)){
+  message(hourlyRangeMessage);return;
+ }
+ message(metric==="dock-hours"?"Unknown means there is no recorded status for that time."
+   :metric==="request-time"?"Average time from request creation to Done, grouped by completion date.":"");
  const rows=report.rows.filter(row=>!current.analyticsCategory||(row.category||"Unknown")===current.analyticsCategory);
  report.visible=rows;
  periods=buildPeriods(report.filters.analyticsStart,report.filters.analyticsEnd,current.grain);
@@ -105,7 +124,7 @@ function drawChart(){
  const width=Math.max($("analyticsPlot").parentElement.clientWidth,62+periods.length*42);
  const timeline=$("chartType").value==="timeline",height=timeline?Math.max(265,labels.length*22+40):265;
  const left=58, right=10, bottom=height-30, top=15, step=(width-left-right)/periods.length;
- const ratio=window.devicePixelRatio||1;
+ const ratio=Math.min(window.devicePixelRatio||1,16384/width);
  $("analyticsPlot").style.width=width+"px";
  canvas.style.width=width+"px";canvas.style.height=height+"px";
  canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);
@@ -154,7 +173,7 @@ function drawChart(){
  $("analyticsBuckets").replaceChildren(...periods.map((period,index)=>{
   const button=document.createElement("button");button.type="button";button.textContent=period.label;
   button.setAttribute("aria-pressed",String(index===selected));
-  button.title=period.label+": "+(period.items.length?numberFmt.format(period.total)+" "+metrics[report.filters.metric].unit:"No records");
+  button.title=(period.detail||period.label)+": "+(period.items.length?numberFmt.format(period.total)+" "+metrics[report.filters.metric].unit:"No records");
   button.setAttribute("aria-label",button.title);button.onclick=()=>selectPeriod(index,true);return button;
  }));
  canvas.onclick=event=>{
@@ -185,7 +204,7 @@ function renderRecords(){
   }
   return tr;
  }));
- $("analyticsRecordsTitle").textContent=period?"Records · "+period.label:"Records";
+ $("analyticsRecordsTitle").textContent=period?"Records · "+(period.detail||period.label):"Records";
  $("analyticsRecordCount").textContent=items.length?(start+1)+"–"+Math.min(start+size,items.length)+" of "+items.length:"No records";
  $("analyticsPrevious").disabled=recordPage===0;
  $("analyticsNext").disabled=start+size>=items.length;
@@ -196,6 +215,7 @@ async function loadReport(){
  const options=filters(),token=++request;
  if(!options.analyticsStart||!options.analyticsEnd||options.analyticsEnd<options.analyticsStart
     ||utcDate(options.analyticsEnd)-utcDate(options.analyticsStart)>365*day){message("Choose a date range of up to 366 days.");return;}
+ if(exceedsHourlyRange(options.grain,options.analyticsStart,options.analyticsEnd)){message(hourlyRangeMessage);return;}
  message("Loading records…");
  try{
   const rows=[];
@@ -210,8 +230,6 @@ async function loadReport(){
    if(data.length<500)break;
   }
   report={filters:options,rows};categories(rows,options.analyticsCategory);renderReport();
-  message(options.metric==="dock-hours"?"Unknown means there is no recorded status for that time."
-    :options.metric==="request-time"?"Average time from request creation to Done, grouped by completion date.":"");
  }catch(error){if(token===request)message("Could not load Analytics: "+error.message);}
 }
 function syncChartOptions(){

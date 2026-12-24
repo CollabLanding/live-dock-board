@@ -190,7 +190,7 @@ body{height:100dvh;overflow:hidden}
    <form id="analyticsFilters" class="analysis-controls">
     <label>Metric<select id="metric"><option value="dock-hours">Time in dock status</option><option value="dock-changes">Dock status changes</option><option value="request-time">Request turnaround</option><option value="request-count">Requests created</option><option value="trailer-activity">Trailer activity</option></select></label>
     <label>Chart<select id="chartType"><option value="stacked">Stacked bar</option><option value="bar">Bar</option><option value="line">Line</option><option value="timeline">Timeline</option></select></label>
-    <label>Group by<select id="grain"><option value="day">Day</option><option value="week">Week</option><option value="month">Month</option></select></label>
+    <label>Group by<select id="grain"><option value="day">Day</option><option value="hour">Hour</option><option value="week">Week</option><option value="month">Month</option></select></label>
     <label>Start date<input id="analyticsStart" type="date" required></label>
     <label>End date<input id="analyticsEnd" type="date" required></label>
     <label>Building<select id="analyticsBuilding"><option value="">All buildings</option><option>100</option><option>200</option><option>300</option></select></label>
@@ -222,5 +222,5 @@ body{height:100dvh;overflow:hidden}
 </div>
 </div></div></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="analytics.js?v=20261224-timeline"></script>
+<script src="analytics.js?v=20261224-hourly"></script>
 </body></html>
