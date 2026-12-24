@@ -18,10 +18,8 @@ html[data-theme="dark"] .yard-nav-primary a[aria-current="page"]{color:#fff}
     *{overflow-wrap:normal!important;word-break:normal!important;hyphens:none!important}
 
 .dock-groups-dialog{width:min(880px,calc(100vw - 24px))}.group-tools{display:flex;gap:10px;margin-bottom:18px}.group-tools select{flex:1}.group-dock-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(44px,1fr));gap:6px}.group-dock-grid button{padding:10px 4px}.group-dock-grid .selected{background:#2563eb;color:#fff;border-color:#2563eb}.group-dock-grid button:disabled{opacity:.4;cursor:default}
-#dockHistory{width:min(640px,calc(100% - 32px));max-height:85vh;overflow:auto}
-#dockHistoryEntries{padding-left:24px}
-#dockHistoryEntries li{padding:8px 0;border-bottom:1px solid var(--line)}
-#dockHistoryEntries p{margin:4px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+#dockHistory{width:min(1050px,calc(100% - 32px));max-height:85vh;overflow:auto}
+#dockHistory th,#dockHistory td{white-space:nowrap}
 .dock-row-actions{display:flex;gap:6px;flex-wrap:nowrap}
 .dock-hide-toggle{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;cursor:pointer}
 .dock-hide-toggle input{width:16px;min-width:0;height:16px;min-height:0;margin:0;cursor:pointer}
@@ -170,7 +168,10 @@ body{height:100dvh;overflow:hidden}
 <dialog id="dockHistory" aria-labelledby="dockHistoryTitle">
   <div class="dialog-heading"><h2 id="dockHistoryTitle">Dock History</h2><form method="dialog"><button aria-label="Close dock history">×</button></form></div>
   <p id="dockHistoryMessage" role="status"></p>
-  <ol id="dockHistoryEntries"></ol>
+  <div class="scroll"><table>
+    <thead><tr><th>Changed</th><th>Username</th><th>Change</th><th>Previous</th><th>Updated</th></tr></thead>
+    <tbody id="dockHistoryEntries"></tbody>
+  </table></div>
   <button id="dockHistoryMore" type="button" hidden>Load more</button>
 </dialog>
 <dialog id="editor"><div class="dialog-heading"><h2 id="editorTitle">Edit Dock</h2><button id="closeEditor" type="button" aria-label="Close">×</button></div><form id="dockForm"><div class="form-grid"><p id="dockInfo" class="muted"></p><label>Notes<textarea id="notes" maxlength="5000" placeholder="Add dock notes…"></textarea></label></div><p id="editorMessage" class="notice" role="status"></p><div class="form-actions"><button id="cancelEditor" type="button">Cancel</button><button id="saveDock" class="primary">Save Dock</button></div></form></dialog>
@@ -210,23 +211,18 @@ async function loadDockHistory(){
   historyMore.disabled=true;
   historyMessage.textContent="Loading history…";
   try{
-    const {data,error}=await sb.rpc("get_dock_change_history",{p_dock_id:historyDock.id,p_offset:historyCursor});
+    const {data,error}=await sb.rpc("get_dock_history_entries",{p_dock_id:historyDock.id,p_offset:historyCursor});
     if(request!==historyRequest||!historyDialog.open)return;
     if(error)throw error;
     const page=data.slice(0,historyPageSize);
     for(const change of page){
-      const entry=document.createElement("li"),time=document.createElement("time");
+      const entry=document.createElement("tr"),time=document.createElement("time");
       time.dateTime=change.changed_at;
       time.textContent=historyDate.format(new Date(change.changed_at));
-      entry.append(time);
-      const addLine=text=>{
-        const line=document.createElement("p");
-        line.textContent=text;
-        entry.append(line);
-      };
-      const label=change.kind.toLowerCase();
-      addLine("Previous "+label+": "+(change.previous_value||"N/A"));
-      addLine("Updated "+label+": "+(change.new_value||"N/A"));
+      entry.insertCell().append(time);
+      for(const value of [change.username||"Unknown",change.kind,change.previous_value||"—",change.new_value||"—"]){
+        entry.insertCell().textContent=value;
+      }
       historyEntries.append(entry);
     }
     historyCursor+=page.length;
