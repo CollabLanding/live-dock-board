@@ -146,14 +146,16 @@ body{height:100dvh;overflow:hidden}
 <link rel="stylesheet" href="yard-header.css?v=20261026-below-header-scroll">
 <script src="yard-header-controls.js?v=20261016" defer></script>
 <style>
-.analytics-shell{max-width:1440px;margin:0 auto;display:grid;gap:14px}
+.yard-page-content{max-width:none}
+.analytics-shell{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.analytics-shell>.panel{min-width:0}
 .analytics-shell h2,.analytics-shell h3{margin:0}
 .analysis-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(154px,100%),1fr));gap:10px;align-items:end}
 .analysis-controls label,.analytics-views label{display:grid;gap:5px;font-size:13px;font-weight:700;min-width:0}
 .analysis-controls input,.analysis-controls select,.analytics-views select{width:100%;min-width:0}
 .analytics-views,.analytics-row{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-top:12px}
 .analytics-row{align-items:center;justify-content:space-between}
-.analytics-chart-scroll{overflow:auto;margin-top:10px}
+.analytics-chart-scroll{width:100%;min-width:0;overflow-x:auto;overflow-y:hidden;margin-top:10px}
 .analytics-plot{position:relative}
 #analyticsCanvas{display:block;max-width:none;cursor:pointer}
 #analyticsBuckets{display:grid;text-align:center;padding:0 10px 0 58px}
@@ -207,7 +209,7 @@ body{height:100dvh;overflow:hidden}
   <section class="panel" aria-labelledby="analyticsTitle">
    <div class="analytics-row"><h2 id="analyticsTitle">Analytics</h2><strong id="analyticsTotal"></strong></div>
    <p id="analyticsMessage" role="status" class="notice"></p>
-   <div class="analytics-chart-scroll"><div class="analytics-plot" id="analyticsPlot">
+   <div class="analytics-chart-scroll" tabindex="0" role="region" aria-label="Scrollable chart"><div class="analytics-plot" id="analyticsPlot">
     <canvas id="analyticsCanvas" height="265" aria-label="Analytics chart. Use the date buttons below to filter records."></canvas>
     <div id="analyticsBuckets" aria-label="Chart periods"></div>
    </div></div>
