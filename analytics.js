@@ -14,7 +14,7 @@ const numberFmt=new Intl.NumberFormat(undefined,{maximumFractionDigits:1});
 const palette=["#5a92c5","#44a78f","#d8a34f","#ba729b","#7f83d0","#62a7b8","#ce775e","#91a754","#aa89bd","#799298"];
 const metrics={
  "dock-hours":{unit:"hrs",category:"Status",chart:"stacked"},
- "dock-changes":{unit:"changes",category:"Status",chart:"stacked"},
+ "dock-changes":{unit:"changes",category:"Status",chart:"timeline"},
  "request-time":{unit:"min",category:"Request type",chart:"line"},
  "request-count":{unit:"requests",category:"Request type",chart:"bar"},
  "trailer-activity":{unit:"events",category:"Activity",chart:"stacked"}
@@ -93,7 +93,7 @@ function renderReport(){
  $("analyticsTitle").textContent=$("metric").selectedOptions[0].textContent;
  $("analyticsTotal").textContent=rows.length&&total!==null?numberFmt.format(total)+" "+(metric==="request-time"?"min avg":metrics[metric].unit):"—";
  $("analyticsLegend").replaceChildren();
- if(current.chartType==="stacked"&&metric!=="request-time")labels.forEach((label,index)=>{
+ if((current.chartType==="stacked"&&metric!=="request-time")||current.chartType==="timeline")labels.forEach((label,index)=>{
   const span=document.createElement("span"),swatch=document.createElement("i");
   swatch.style.background=color(label,index);span.append(swatch,label);$("analyticsLegend").append(span);
  });
@@ -103,7 +103,8 @@ const color=(label,index)=>label==="Unknown"?"#82909e":palette[index%palette.len
 function drawChart(){
  if(!report||!periods.length)return;
  const width=Math.max($("analyticsPlot").parentElement.clientWidth,62+periods.length*42);
- const height=265, left=58, right=10, bottom=235, top=15, step=(width-left-right)/periods.length;
+ const timeline=$("chartType").value==="timeline",height=timeline?Math.max(265,labels.length*22+40):265;
+ const left=58, right=10, bottom=height-30, top=15, step=(width-left-right)/periods.length;
  const ratio=window.devicePixelRatio||1;
  $("analyticsPlot").style.width=width+"px";
  canvas.style.width=width+"px";canvas.style.height=height+"px";
@@ -115,7 +116,7 @@ function drawChart(){
  const y=n=>bottom-(bottom-top)*n/maximum;
  const chart=$("chartType").value,stacked=chart==="stacked"&&report.filters.metric!=="request-time";
  ctx.font="11px system-ui";ctx.textAlign="right";ctx.textBaseline="middle";
- for(let i=0;i<=4;i++){
+ for(let i=0;!timeline&&i<=4;i++){
   const value=maximum*i/4;
   ctx.strokeStyle=border;ctx.beginPath();ctx.moveTo(left,y(value));ctx.lineTo(width-right,y(value));ctx.stroke();
   ctx.fillStyle=muted;ctx.fillText(numberFmt.format(value),left-7,y(value));
@@ -124,7 +125,15 @@ function drawChart(){
  periods.forEach((period,index)=>{
   const x=left+step*(index+.5),barWidth=Math.min(38,step*.66);
   if(index===selected){ctx.fillStyle="#71aafb26";ctx.fillRect(x-step/2,top,step,bottom-top);}
-  if(chart==="line"){
+  if(timeline){
+   const laneHeight=(bottom-top)/Math.max(1,labels.length);
+   for(const {row} of period.items){
+    const lane=labels.indexOf(row.category||"Unknown");
+    const offset=(Date.parse(row.started_at)-period.start)/(period.end-period.start);
+    ctx.fillStyle=color(labels[lane],lane);
+    ctx.fillRect(x-step/2+offset*step,top+(lane+.5)*laneHeight-4,2,8);
+   }
+  }else if(chart==="line"){
    points.push(period.items.length?[x,y(period.total)]:null);
   }else if(period.items.length&&stacked){
    let base=0;
@@ -205,8 +214,16 @@ async function loadReport(){
     :options.metric==="request-time"?"Average time from request creation to Done, grouped by completion date.":"");
  }catch(error){if(token===request)message("Could not load Analytics: "+error.message);}
 }
-reportForm.onsubmit=event=>{event.preventDefault();loadReport();};
-$("metric").onchange=()=>{$("chartType").value=metrics[$("metric").value].chart;$("analyticsCategory").replaceChildren(new Option("All",""));loadReport();};
+function syncChartOptions(){
+ const metric=$("metric").value;
+ for(const option of $("chartType").options){
+  option.disabled=(option.value==="timeline"&&metric!=="dock-changes")
+   ||(option.value==="stacked"&&metric==="request-time");
+ }
+ if($("chartType").selectedOptions[0]?.disabled)$("chartType").value=metrics[metric].chart;
+}
+reportForm.onsubmit=event=>{event.preventDefault();syncChartOptions();loadReport();};
+$("metric").onchange=()=>{$("chartType").value=metrics[$("metric").value].chart;syncChartOptions();$("analyticsCategory").replaceChildren(new Option("All",""));loadReport();};
 for(const id of ["chartType","grain","analyticsCategory"])$(id).onchange=()=>{
  if(report&&report.filters.metric===$("metric").value)renderReport();
 };
@@ -216,7 +233,7 @@ $("analyticsNext").onclick=()=>{recordPage++;renderRecords();};
 $("analyticsPreset").onchange=()=>{
  const metric=$("analyticsPreset").value;if(!metric)return;
  $("metric").value=metric;$("chartType").value=metrics[metric].chart;$("grain").value="day";
- $("analyticsBuilding").value="";$("analyticsDock").value="";$("analyticsCategory").value="";
+ $("analyticsBuilding").value="";$("analyticsDock").value="";$("analyticsCategory").value="";syncChartOptions();
  setDates(metric==="dock-hours"?7:30);loadReport();
 };
 let savedViews=[];
@@ -234,7 +251,7 @@ $("analyticsSaved").onchange=()=>{
  for(const id of fieldIds)if(id!=="analyticsCategory")$(id).value=view.filters[id]??"";
  const category=view.filters.analyticsCategory||"";
  if(category&&![...$("analyticsCategory").options].some(option=>option.value===category))$("analyticsCategory").add(new Option(category,category));
- $("analyticsCategory").value=category;loadReport();
+ $("analyticsCategory").value=category;syncChartOptions();loadReport();
 };
 $("analyticsSave").onclick=()=>{
  if(!user||!reportForm.reportValidity())return;
@@ -259,7 +276,7 @@ async function initialize(account){
  if(!["Owner","Admin"].includes(role)){$("pageMessage").textContent="Analytics is available to Owners and Admins.";return;}
  $("pageMessage").textContent="";$("analyticsPanel").hidden=false;
  try{savedViews=JSON.parse(localStorage.getItem(viewKey())||"[]");if(!Array.isArray(savedViews))savedViews=[];}catch{savedViews=[];}
- renderViews();setDates(7);await loadReport();
+ renderViews();setDates(7);syncChartOptions();await loadReport();
 }
 $("loginForm").onsubmit=async event=>{
  event.preventDefault();$("loginMessage").textContent="Signing in…";
