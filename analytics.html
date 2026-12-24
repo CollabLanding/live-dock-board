@@ -157,6 +157,9 @@ body{height:100dvh;overflow:hidden}
 .analytics-row{align-items:center;justify-content:space-between}
 .analytics-chart-scroll{width:100%;min-width:0;overflow-x:auto;overflow-y:hidden;margin-top:10px}
 .analytics-plot{position:relative}
+#analyticsAxis{position:sticky;left:0;z-index:1;width:58px;height:0;pointer-events:none}
+.analytics-axis-labels{position:absolute;inset:0 0 auto;background:var(--panel);color:var(--muted);text-align:right;font:11px system-ui}
+.analytics-axis-labels span{position:absolute;right:7px;transform:translateY(-50%);white-space:nowrap}
 #analyticsCanvas{display:block;max-width:none;cursor:pointer}
 #analyticsBuckets{display:grid;text-align:center;padding:0 10px 0 58px}
 #analyticsBuckets button{font-size:10px;padding:4px 0;min-width:0;white-space:nowrap;border-radius:4px}
@@ -169,6 +172,7 @@ body{height:100dvh;overflow:hidden}
 .analytics-records th,.analytics-records td{white-space:nowrap}
 #analyticsTotal{font-size:24px;font-weight:900;font-variant-numeric:tabular-nums}
 </style>
+<link rel="stylesheet" href="yard-status-colors.css?v=1">
 </head><body><main>
     <header class="topbar">
       <div class="topbar-brand"><img class="company-logo" src="/live-dock-board/site-logo.png?v=2" alt="Fanatics Collectibles"><div class="yard-site-nav"><div class="yard-nav-primary"><h1><a href="./">Yard View</a></h1><a id="dockTrailersLink" href="trailers.html?v=20261030-downed-group-final">Trailers</a><a id="dockDocksLink" href="docks.html?v=20261030-downed-group-final">Docks</a><a href="analytics.html" aria-current="page">Analytics</a></div><a class="topbar-page-link yard-nav-secondary" href="/Transfers/">Transfers</a></div></div>
@@ -211,7 +215,7 @@ body{height:100dvh;overflow:hidden}
   <section class="panel" aria-labelledby="analyticsTitle">
    <div class="analytics-row"><h2 id="analyticsTitle">Analytics</h2><strong id="analyticsTotal"></strong></div>
    <p id="analyticsMessage" role="status" class="notice"></p>
-   <div class="analytics-chart-scroll" tabindex="0" role="region" aria-label="Scrollable chart"><div class="analytics-plot" id="analyticsPlot">
+   <div class="analytics-chart-scroll" tabindex="0" role="region" aria-label="Scrollable chart"><div class="analytics-plot" id="analyticsPlot"><div id="analyticsAxis" aria-hidden="true" hidden></div>
     <canvas id="analyticsCanvas" height="265" aria-label="Analytics chart. Use the chart labels or legend buttons to filter records."></canvas>
     <div id="analyticsBuckets" aria-label="Chart periods"></div>
    </div></div>
@@ -226,5 +230,5 @@ body{height:100dvh;overflow:hidden}
 </div>
 </div></div></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="analytics.js?v=20261224-pie"></script>
+<script src="analytics.js?v=20261224-yard-colors"></script>
 </body></html>

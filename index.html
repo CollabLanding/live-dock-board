@@ -34,8 +34,8 @@
       color-scheme: light;
       --bg:#eef2f7; --panel:#fff; --border:#d7dee8; --text:#0f172a; --muted:#64748b;
       --accent:#2563eb; --accent-dark:#1d4ed8;
-      --open:#64748b; --empty:#0284c7; --loading:#d97706; --loaded:#7c3aed; --inprogress:#3b82f6;
-      --ready:#059669; --finished:#0f766e; --threepl:#4338ca; --needempty:#db2777; --custom:#7c3aed; --hold:#be123c; --relocate:#facc15; --oos:#991b1b;
+
+
     }
     *{box-sizing:border-box}
     body{margin:0;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:var(--bg);color:var(--text)}
@@ -116,17 +116,17 @@
       --muted:#94a3b8;
       --accent:#60a5fa;
       --accent-dark:#3b82f6;
-      --open:#475569;
-      --empty:#0369a1;
-      --loading:#b45309;
-      --loaded:#6d28d9;
-      --ready:#047857;
-      --finished:#0f766e;
-      --threepl:#3730a3;
-      --needempty:#be185d;
-      --custom:#6d28d9;
-      --hold:#9f1239;
-      --oos:#7f1d1d;
+
+
+
+
+
+
+
+
+
+
+
     }
     html[data-theme="dark"] body,
     body.dark-theme{background:var(--bg);color:var(--text)}
@@ -574,6 +574,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
 .sound-controls{user-select:none;-webkit-user-select:none}
 .sound-controls #soundVolume:active,.sound-controls #soundVolume:focus:not(:focus-visible){outline:none;box-shadow:none;border-color:transparent}
 </style>
+<link rel="stylesheet" href="yard-status-colors.css?v=1">
 </head>
 <body>
 <div id="app">
@@ -715,7 +716,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
       </div>
     </div>
 
-    
+
       </div>
 
     </div>
@@ -815,7 +816,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
             </label>
         <label id="batchCustomWrap" class="hidden" style="display:block;margin-top:12px">Custom text
           <input id="batchCustomText" type="text" maxlength="28" placeholder="Status text" autocomplete="off">
-          
+
         </label>
       </div>
 
@@ -833,7 +834,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
             <button id="batchMove200" class="building-btn" type="button">Building 200</button>
             <button id="batchMove300" class="building-btn" type="button">Building 300</button>
           </div>
-          
+
         </div>
         <button id="batchClearRequest" class="secondary small" type="button" style="margin-top:10px">Clear Request</button>
       </div>
@@ -3090,7 +3091,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
       const field=document.getElementById("email"),message=document.getElementById("loginMessage");
       message.textContent="";
       if(!field.reportValidity()){field.focus();return;}
-      
+
       recoveryButton.disabled=true;
       message.textContent="Requesting password reset…";
       try{

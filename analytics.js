@@ -116,12 +116,24 @@ function renderReport(){
  $("analyticsLegend").replaceChildren();
  if((current.chartType==="stacked"&&metric!=="request-time")||current.chartType==="timeline")labels.forEach((label,index)=>{
   const span=document.createElement("span"),swatch=document.createElement("i");
-  swatch.style.background=color(label,index);span.append(swatch,label);$("analyticsLegend").append(span);
+  swatch.style.background=color(label,index,true);span.append(swatch,label);$("analyticsLegend").append(span);
  });
  selected=-1;selectedPie=null;recordPage=0;drawChart();renderRecords();
 }
-const color=(label,index)=>label==="Unknown"?"#82909e":palette[index%palette.length];
+const statusColor={
+ "Open Dock":"--open",Open:"--open","Empty Trailer":"--empty",Empty:"--empty",
+ Loading:"--loading",Loaded:"--loaded","In Progress":"--inprogress",Unloading:"--inprogress",
+ Ready:"--ready","Finished Product":"--finished","3PL":"--threepl","Need An Empty":"--needempty",
+ Custom:"--custom",Closed:"--hold",Hold:"--hold",Relocate:"--relocate",
+ "Out of Service":"--oos",Destruction:"--oos"
+};
+function color(label,index,css=false){
+ const property=Object.hasOwn(statusColor,label)?statusColor[label]:null;
+ if(property)return css?"var("+property+")":getComputedStyle(canvas).getPropertyValue(property).trim();
+ return label==="Unknown"?"#82909e":palette[index%palette.length];
+}
 function drawPieChart(){
+ $("analyticsAxis").hidden=true;
  const width=Math.max(1,$("analyticsPlot").parentElement.clientWidth),height=310;
  const ratio=window.devicePixelRatio||1,cx=width/2,cy=height/2,radius=Math.max(1,Math.min(cx-12,cy-12));
  $("analyticsPlot").style.width=width+"px";
@@ -155,7 +167,7 @@ function drawPieChart(){
   const button=document.createElement("button"),swatch=document.createElement("i");
   button.type="button";button.className="analytics-pie-key";button.dataset.category=slice.label;
   button.setAttribute("aria-pressed",String(selectedPie===slice.label));
-  swatch.style.background=color(slice.label,slice.index);swatch.setAttribute("aria-hidden","true");
+  swatch.style.background=color(slice.label,slice.index,true);swatch.setAttribute("aria-hidden","true");
   button.append(swatch,slice.label+" · "+numberFmt.format(slice.value)+" "+metrics[report.filters.metric].unit+" ("+numberFmt.format(slice.value/total*100)+"%)");
   button.onclick=()=>choose(slice.label,true);
   return button;
@@ -179,17 +191,23 @@ function drawChart(){
  canvas.style.width=width+"px";canvas.style.height=height+"px";
  canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);
  ctx.setTransform(ratio,0,0,ratio,0,0);
- const style=getComputedStyle(canvas),muted=style.getPropertyValue("--muted").trim()||"#697886";
+ const style=getComputedStyle(canvas);
  const border=style.getPropertyValue("--line").trim()||"#53637566";
  const maximum=Math.max(1,...periods.map(period=>period.total??0));
  const y=n=>bottom-(bottom-top)*n/maximum;
  const chart=$("chartType").value,stacked=chart==="stacked"&&report.filters.metric!=="request-time";
- ctx.font="11px system-ui";ctx.textAlign="right";ctx.textBaseline="middle";
+ const axis=$("analyticsAxis"),ticks=document.createElement("div");
+ axis.hidden=timeline;
+ ticks.className="analytics-axis-labels";ticks.style.height=bottom+8+"px";
+ const seriesColors=labels.map((label,index)=>color(label,index));
+ const aggregateColor=seriesColors.length===1?seriesColors[0]:palette[0];
  for(let i=0;!timeline&&i<=4;i++){
   const value=maximum*i/4;
   ctx.strokeStyle=border;ctx.beginPath();ctx.moveTo(left,y(value));ctx.lineTo(width-right,y(value));ctx.stroke();
-  ctx.fillStyle=muted;ctx.fillText(numberFmt.format(value),left-7,y(value));
+  const tick=document.createElement("span");
+  tick.textContent=numberFmt.format(value);tick.style.top=y(value)+"px";ticks.append(tick);
  }
+ axis.replaceChildren(ticks);
  const points=[];
  periods.forEach((period,index)=>{
   const x=left+step*(index+.5),barWidth=Math.min(38,step*.66);
@@ -199,7 +217,7 @@ function drawChart(){
    for(const {row} of period.items){
     const lane=labels.indexOf(row.category||"Unknown");
     const offset=(Date.parse(row.started_at)-period.start)/(period.end-period.start);
-    ctx.fillStyle=color(labels[lane],lane);
+    ctx.fillStyle=seriesColors[lane];
     ctx.fillRect(x-step/2+offset*step,top+(lane+.5)*laneHeight-4,2,8);
    }
   }else if(chart==="line"){
@@ -207,17 +225,17 @@ function drawChart(){
   }else if(period.items.length&&stacked){
    let base=0;
    labels.forEach((label,i)=>{
-    const value=period.values.get(label)||0;ctx.fillStyle=color(label,i);
+    const value=period.values.get(label)||0;ctx.fillStyle=seriesColors[i];
     ctx.fillRect(x-barWidth/2,y(base+value),barWidth,y(base)-y(base+value));base+=value;
    });
   }else if(period.items.length){
-   ctx.fillStyle=palette[0];ctx.fillRect(x-barWidth/2,y(period.total),barWidth,bottom-y(period.total));
+   ctx.fillStyle=aggregateColor;ctx.fillRect(x-barWidth/2,y(period.total),barWidth,bottom-y(period.total));
   }
  });
  if(chart==="line"){
-  ctx.strokeStyle=palette[0];ctx.lineWidth=2;ctx.beginPath();
+  ctx.strokeStyle=aggregateColor;ctx.lineWidth=2;ctx.beginPath();
   points.forEach((point,index)=>{if(point)index&&points[index-1]?ctx.lineTo(...point):ctx.moveTo(...point);});
-  ctx.stroke();ctx.fillStyle=palette[0];for(const point of points)if(point){ctx.beginPath();ctx.arc(...point,3,0,2*Math.PI);ctx.fill();}
+  ctx.stroke();ctx.fillStyle=aggregateColor;for(const point of points)if(point){ctx.beginPath();ctx.arc(...point,3,0,2*Math.PI);ctx.fill();}
  }
  $("analyticsBuckets").style.gridTemplateColumns="repeat("+periods.length+",minmax(0,1fr))";
  $("analyticsBuckets").replaceChildren(...periods.map((period,index)=>{
