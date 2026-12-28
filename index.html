@@ -1970,7 +1970,12 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
       if(type==="Seal Check")return "SEAL CHECK";
       return "";
     }
-    function moveLabel(d){return instructionLabel(activeInstructionType(d),d.move_to_building,d.move_to_dock_number)+(d.move_to_group?" · "+d.move_to_group.title:"")}
+    function dockChoices(group){return group?.kind==="dock_choices"?group.dock_ids:[]}
+    function moveLabel(d){
+      const choices=dockChoices(d.move_to_group);
+      if(choices.length)return activeInstructionType(d).toUpperCase()+" · "+choices.length+" DOCK CHOICES";
+      return instructionLabel(activeInstructionType(d),d.move_to_building,d.move_to_dock_number)+(d.move_to_group?" · "+d.move_to_group.title:"");
+    }
     function sameInstruction(aType,aBuilding,aDock,bType,bBuilding,bDock){
       const at=aType||null,bt=bType||null;
       if(at!==bt)return false;
@@ -2382,6 +2387,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
     }
     function formatMove(building,dockNo,group){
       if(!building)return "";
+      if(dockNo==null&&dockChoices(group).length)return group.title;
       return dockNo!=null
         ?`Building ${building}, Dock ${dockNumber(dockNo,building)}`
         :`Building ${building}${group?.title?" · "+group.title:" (General)"}`;
@@ -2407,7 +2413,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
         selectedMoveBuilding=null;
         resetMoveButtons();
         dockPickerWrap.classList.add("hidden");
-        pendingMove={type,building:current.type===type?current.building:null,dock:current.type===type?current.dock:null,changed:true,clear:false};
+        pendingMove={type,building:current.type===type?current.building:null,dock:current.type===type?current.dock:null,group:current.type===type?current.group:null,changed:true,clear:false};
       }else if(type==="Move"){
         if(current.type!=="Move"){selectedMoveBuilding=null;resetMoveButtons();dockPickerWrap.classList.add("hidden");}
         pendingMove={type,building:current.type===type?current.building:null,dock:current.type===type?current.dock:null,group:current.type===type?current.group:null,changed:true,clear:false};
@@ -2435,7 +2441,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
     function refreshCurrentMoveDisplay(d){
       const type=activeInstructionType(d);
       if(type){
-        const detail=type==="Move"?`Move to ${formatMove(d.move_to_building,d.move_to_dock_number,d.move_to_group)}${d.move_to_dock_number!=null&&d.move_to_group?" · "+d.move_to_group.title:""}`:instructionLabel(type,d.move_to_building,d.move_to_dock_number);
+        const detail=type==="Swap"&&dockChoices(d.move_to_group).length?"Swap ↔ "+d.move_to_group.title:type==="Move"?`Move to ${formatMove(d.move_to_building,d.move_to_dock_number,d.move_to_group)}${d.move_to_dock_number!=null&&d.move_to_group?" · "+d.move_to_group.title:""}`:instructionLabel(type,d.move_to_building,d.move_to_dock_number);
         currentMove.textContent=`Current request: ${detail}`;
         currentMove.classList.remove("hidden");clearMove.classList.remove("hidden");
       }else{
@@ -2588,47 +2594,62 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
       }
       modalMessage.style.color="#047857";modalMessage.textContent=success;return data
     }
-    function renderDestinationDocks(building){
-      const btn=$("pick"+building);
-      const type=pendingMove?.type==="Swap"?"Swap":"Move";
-      const swap=type==="Swap";
-
-      // Move can target a building. Swap always requires a specific dock.
-      resetMoveButtons();
-      selectedMoveBuilding=building;
-      pendingMove={type,building,dock:null,changed:true,clear:false};
+    function pickedDestinationIds(){
+      if(dockChoices(pendingMove?.group).length)return dockChoices(pendingMove.group);
+      return destinationDockIds(pendingMove?.building,pendingMove?.dock);
+    }
+    function renderDestinationDocks(building,extend=false){
+      const btn=$("pick"+building),type=pendingMove?.type==="Swap"?"Swap":"Move",swap=type==="Swap";
+      const keep=extend&&pickedDestinationIds().length;
+      resetMoveButtons();selectedMoveBuilding=building;
+      if(!keep)pendingMove={type,building,dock:null,group:null,changed:true,clear:false};
       btn.classList.add("active");
-      btn.classList.toggle("general-selected",!swap);
-      if(!swap)btn.textContent=`Building ${building} ✓ General`;
-
       dockPickerWrap.classList.remove("hidden");
-      dockPickerTitle.textContent=swap?"Choose a dock to swap with":`Choose a dock for a specific move, or leave blank for General`;
+      const pickerHint=swap?"Choose a dock to swap with.":"Choose a dock, or leave blank for General.";
       dockPicker.innerHTML="";renderDockGroupBar();
-
-      showPendingMove(`Pending move: ${formatMove(building,null)}. Choose a dock below for a specific move, or press Update / Presione Actualizar for General.`);
       modalMessage.textContent="";
+      const eligible=[...docks.values()].filter(d=>Number(d.building)===building&&!d.is_hidden)
+        .sort((a,b)=>dockPosition(building,a.dock_number)-dockPosition(building,b.dock_number));
 
-      const source=docks.get(selectedDockId);
-      const nums=[...new Set([...docks.values()].filter(d=>Number(d.building)===building).map(d=>Number(d.dock_number)))].sort((a,b)=>dockPosition(building,a)-dockPosition(building,b));
-      nums.forEach(n=>{
-        const dest=[...docks.values()].find(d=>d.building===building&&d.dock_number===n);if(!dest)return;
-        const b=document.createElement("button");b.type="button";b.className="dock-dest";b.textContent=dockNumber(n,building);
-        const isSource=source&&dest.id===source.id;const occupied=normalizedStatus(dest.status)!=="Open Dock";
-        if(isSource){b.classList.add("source");b.disabled=true;b.title="This is the current dock"}
-        else if(swap&&(!occupied||dest.is_hidden||activeInstructionType(dest))){b.disabled=true;b.title="Swap requires an occupied, visible dock without an active request.";}
-        else if(occupied){if(!swap)b.classList.add("occupied");b.title=`Currently ${STATUS_META[normalizedStatus(dest.status)]?.short||dest.status}`}
+      function reflectSelection(){
+        const selected=new Set(pickedDestinationIds());
+        for(const button of dockPicker.querySelectorAll(".dock-dest")){
+          const checked=selected.has(button.dataset.destinationId);
+          button.classList.toggle("selected",checked);
+          button.setAttribute("aria-pressed",String(checked));
+        }
+        const general=!swap&&!selected.size&&!pendingMove.group;
+        btn.classList.toggle("general-selected",general);
+        btn.textContent=`Building ${building}${general?" ✓ General":""}`;
+        dockPickerTitle.textContent=pickerHint+" Hold Ctrl to add or remove choices."+
+          (selected.size?" "+selected.size+" selected.":"");
+      }
 
-        b.addEventListener("click",()=>{
-          pendingMove={type,building,dock:n,group:null,changed:true,clear:false};renderDockGroupBar();
-          [...dockPicker.querySelectorAll(".dock-dest")].forEach(x=>x.classList.remove("selected"));
-          b.classList.add("selected");
-          btn.classList.remove("general-selected");
-          btn.textContent=`Building ${building}`;
-          showPendingMove(`Pending move: ${formatMove(building,n)}. Press Update to save.`);
-          modalMessage.textContent="";
+      for(const dest of eligible){
+        const button=document.createElement("button");
+        button.type="button";button.className="dock-dest";button.dataset.destinationId=dest.id;
+        button.textContent=dockNumber(dest.dock_number,building);
+        const occupied=normalizedStatus(dest.status)!=="Open Dock";
+        if(dest.id===selectedDockId){button.classList.add("source");button.disabled=true;button.title="This is the current dock"}
+        else if(swap&&(!occupied||activeInstructionType(dest))){button.disabled=true;button.title="Swap requires an occupied dock without an active request."}
+        else if(occupied){button.classList.add("occupied");button.title=`Currently ${STATUS_META[normalizedStatus(dest.status)]?.short||dest.status}`}
+
+        button.addEventListener("click",event=>{
+          const toggle=event.ctrlKey||event.metaKey;
+          const ids=new Set(toggle?pickedDestinationIds():[]);
+          if(toggle&&ids.has(dest.id))ids.delete(dest.id);else ids.add(dest.id);
+          const choices=[...ids].map(id=>docks.get(id)).filter(Boolean)
+            .sort((a,b)=>a.building-b.building||a.dock_number-b.dock_number);
+          const group=choices.length<2?null:{
+            kind:"dock_choices",dock_ids:choices.map(d=>d.id),
+            title:choices.map(d=>{const label=String(dockNumber(d.dock_number,d.building));return `B${d.building} ${label.startsWith("Wall ")?label:"D"+label}`;}).join(", ")
+          };
+          pendingMove={type,building:choices[0]?.building??building,dock:choices.length===1?choices[0].dock_number:null,group,changed:true,clear:false};
+          renderDockGroupBar();reflectSelection();modalMessage.textContent="";
         });
-        dockPicker.appendChild(b)
-      });
+        dockPicker.appendChild(button);
+      }
+      reflectSelection();
     }
     function markClearMove(){
       pendingMove={type:null,building:null,dock:null,changed:true,clear:true};selectedMoveBuilding=null;dockPickerWrap.classList.add("hidden");resetMoveButtons();
@@ -2686,7 +2707,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
 
       const currentInstructionType=activeInstructionType(current);
 
-      if(pendingMove?.changed&&pendingMove.type==="Swap"&&((statusChanged?newStatus:liveStatus)==="Open Dock"||pendingMove.dock==null)){
+      if(pendingMove?.changed&&pendingMove.type==="Swap"&&((statusChanged?newStatus:liveStatus)==="Open Dock"||pendingMove.dock==null&&!dockChoices(pendingMove.group).length)){
         modalMessage.style.color="#b91c1c";
         modalMessage.textContent="Swap requires two occupied docks. Choose a building and dock.";
         return;
@@ -2725,10 +2746,14 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
       }
 
       if(pendingMove?.changed||statusChanged&&newStatus==="Open Dock"){
-        payload.move_to_group=payload.instruction_type==="Move"?(pendingMove?.group||null):null;
+        payload.move_to_group=["Move","Swap"].includes(payload.instruction_type)?(pendingMove?.group||null):null;
       }
-      const groupWillChange=("move_to_group" in payload)&&JSON.stringify(current.move_to_group||null)!==JSON.stringify(payload.move_to_group||null);
-      if(groupWillChange&&payload.instruction_type==="Move"){
+      const oldChoices=dockChoices(current.move_to_group),newChoices=dockChoices(payload.move_to_group);
+      const groupWillChange=("move_to_group" in payload)&&(
+        oldChoices.length&&newChoices.length
+          ?oldChoices.join(",")!==newChoices.join(",")
+          :JSON.stringify(current.move_to_group||null)!==JSON.stringify(payload.move_to_group||null));
+      if(groupWillChange&&["Move","Swap"].includes(payload.instruction_type)){
         payload.move_instruction_at=new Date().toISOString();payload.move_timer_paused_at=null;payload.move_timer_paused_ms=0;
       }
       const nextInstructionType=("instruction_type" in payload)?payload.instruction_type:currentInstructionType;
@@ -2740,7 +2765,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
       if(!statusChanged&&!customChanged&&!instructionWillChange&&!("empty_availability" in payload)){
         modalMessage.style.color="#64748b";modalMessage.textContent="No changes selected.";return;
       }
-      if(!await confirmDownedTrailers(instructionWillChange?"Update dock / request move":"Update dock status",[selectedDockId,...destinationDockIds(nextBuilding,nextDock)]))return;
+      if(!await confirmDownedTrailers(instructionWillChange?"Update dock / request move":"Update dock status",[selectedDockId,...destinationDockIds(nextBuilding,nextDock),...dockChoices(payload.move_to_group)]))return;
       const saved=await updateSelected(payload,"Update saved.");
       if(saved){
         if(instructionWillChange&&payload.instruction_type)playSound("move");
@@ -2751,6 +2776,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
 
     function historyMoveLabel(building,dockNo,group){
       if(!building)return "";
+      if(dockChoices(group).length)return dockNo==null?group.title:`B${building} D${dockNumber(dockNo,building)}`;
       const destination=dockNo!=null?`B${building} D${dockNumber(dockNo,building)}`:`B${building}`;
       return destination+(group?.title?" · "+group.title:dockNo==null?" (General)":"");
     }
@@ -2763,7 +2789,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
       const type=historyInstructionType(h,which);
       if(!type)return "";
       if(type==="Relocate")return "Relocate → "+(historyMoveLabel(h[which+"_move_to_building"],h[which+"_move_to_dock_number"])||"Any open dock");
-      if(type==="Swap")return "Swap ↔ "+historyMoveLabel(h[which+"_move_to_building"],h[which+"_move_to_dock_number"]);
+      if(type==="Swap")return "Swap ↔ "+historyMoveLabel(h[which+"_move_to_building"],h[which+"_move_to_dock_number"],h[which+"_move_to_group"]);
       if(type==="Move")return `Move → ${historyMoveLabel(h[`${which}_move_to_building`],h[`${which}_move_to_dock_number`],h[`${which}_move_to_group`])}`;
       return type;
     }
@@ -3003,7 +3029,8 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
     }
 
     function openMoveCompletionPicker(historyId,activity){
-      const relocate=activity.new_instruction_type==="Relocate";
+      const relocate=activity.new_instruction_type==="Relocate",swap=activity.new_instruction_type==="Swap";
+      const choices=dockChoices(activity.new_move_to_group);
       const building=Number(activity.new_move_to_building);
       if(!relocate&&!building){
         alert("This Move is missing its destination building.");
@@ -3012,14 +3039,14 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
 
       pendingMoveCompletion={historyId:String(historyId),activity:{...activity}};
       moveCompletionBusy=false;
-      moveCompletionSubtitle.textContent=relocate?"Relocate to any open dock":`Move to Building ${building} ${activity.new_move_to_group?" · "+activity.new_move_to_group.title:""} — select the destination dock`;
+      moveCompletionSubtitle.textContent=choices.length?(swap?"Choose one of the requested swap docks":"Choose one of the requested move docks"):relocate?"Relocate to any open dock":`Move to Building ${building} ${activity.new_move_to_group?" · "+activity.new_move_to_group.title:""} — select the destination dock`;
       moveCompletionMessage.textContent="";
       moveCompletionMessage.style.color="";
       moveCompletionDockPicker.innerHTML="";
 
       const source=docks.get(activity.dock_id);
       const destinations=[...docks.values()]
-        .filter(d=>relocate
+        .filter(d=>choices.length?choices.includes(d.id):relocate
           ?d.id!==activity.dock_id&&!d.is_hidden&&normalizedStatus(d.status)==="Open Dock"&&!d.trailer_number&&!activeInstructionType(d)
           :Number(d.building)===building&&(!activity.new_move_to_group||activity.new_move_to_group.dock_ids.includes(d.id)))
         .sort((a,b)=>a.building-b.building||dockPosition(a.building,a.dock_number)-dockPosition(b.building,b.dock_number));
@@ -3033,7 +3060,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
         const button=document.createElement("button");
         button.type="button";
         button.className="dock-dest completion-dock-btn";
-        button.textContent=relocate?`B${dest.building} D${dockNumber(dest.dock_number,dest.building)}`:String(dest.dock_number);
+        button.textContent=relocate||choices.length?`B${dest.building} D${dockNumber(dest.dock_number,dest.building)}`:String(dest.dock_number);
 
         const isSource=source&&String(dest.id)===String(source.id);
         const open=normalizedStatus(dest.status)==="Open Dock";
@@ -3041,12 +3068,12 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
           button.classList.add("source");
           button.disabled=true;
           button.title="This is the source dock";
-        }else if(!open||dest.is_hidden){
+        }else if(dest.is_hidden||(swap?open||!!activeInstructionType(dest):!open||(choices.length>0&&(dest.trailer_number||activeInstructionType(dest))))){
           button.classList.add("occupied");
           button.disabled=true;
           button.title=`Currently ${STATUS_META[normalizedStatus(dest.status)]?.short||dest.status}`;
         }else{
-          button.title=`Complete move at Dock ${dockNumber(dest.dock_number,dest.building)}`;
+          button.title=`Complete ${swap?"swap":"move"} at Dock ${dockNumber(dest.dock_number,dest.building)}`;
           button.addEventListener("click",()=>completeMoveFromPicker(dest));
         }
 
@@ -3094,7 +3121,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
           return;
         }
         const {data:activity,error:readError}=await supabase.from("dock_history").select("id,dock_id,new_move_to_building,new_move_to_dock_number,new_move_to_group,new_instruction_type,activity_status").eq("id",historyId).single();if(readError)throw readError;
-        if(status==="Done"&&(activity.new_instruction_type==="Relocate"||String(activity.new_instruction_type||"Move")==="Move"&&activity.new_move_to_building!=null)&&activity.new_move_to_dock_number==null&&activity.activity_status!=="Done"){pendingLocalActivitySounds.delete(soundKey);openMoveCompletionPicker(historyId,activity);return}
+        if(status==="Done"&&(dockChoices(activity.new_move_to_group).length||activity.new_instruction_type==="Relocate"||String(activity.new_instruction_type||"Move")==="Move"&&activity.new_move_to_building!=null)&&activity.new_move_to_dock_number==null&&activity.activity_status!=="Done"){pendingLocalActivitySounds.delete(soundKey);openMoveCompletionPicker(historyId,activity);return}
         if(!await confirmDownedTrailers("Update move activity to "+status,[activity.dock_id,...destinationDockIds(activity.new_move_to_building,activity.new_move_to_dock_number)])){pendingLocalActivitySounds.delete(soundKey);return}
         const {error}=await supabase.rpc("respond_dock_activity",{p_history_id:historyId,p_status:status});if(error)throw error;
         activityStatusCache.set(historyId,status);pendingLocalActivitySounds.delete(soundKey);const sound=activitySoundKind(status);if(sound)playSound(sound);expandedActivityId=historyId;
@@ -3488,9 +3515,9 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
       event.preventDefault();
       if(!applyUpdate.disabled)applyUpdate.click();
     });
-    pick100.addEventListener("click",()=>{renderInstructionTypeButtons(pendingMove?.type==="Swap"?"Swap":"Move");renderDestinationDocks(100)});
-    pick200.addEventListener("click",()=>{renderInstructionTypeButtons(pendingMove?.type==="Swap"?"Swap":"Move");renderDestinationDocks(200)});
-    $("pick300").addEventListener("click",()=>{renderInstructionTypeButtons(pendingMove?.type==="Swap"?"Swap":"Move");renderDestinationDocks(300)});
+    pick100.addEventListener("click",event=>{renderInstructionTypeButtons(pendingMove?.type==="Swap"?"Swap":"Move");renderDestinationDocks(100,event.ctrlKey||event.metaKey)});
+    pick200.addEventListener("click",event=>{renderInstructionTypeButtons(pendingMove?.type==="Swap"?"Swap":"Move");renderDestinationDocks(200,event.ctrlKey||event.metaKey)});
+    $("pick300").addEventListener("click",event=>{renderInstructionTypeButtons(pendingMove?.type==="Swap"?"Swap":"Move");renderDestinationDocks(300,event.ctrlKey||event.metaKey)});
     clearMove.addEventListener("click",markClearMove);
     closeMoveCompletion.addEventListener("click",closeMoveCompletionPicker);
     moveCompletionBackdrop.addEventListener("click",event=>{
