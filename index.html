@@ -879,7 +879,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
 <script src="table-sort.js?v=20261013"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="dock-voice.js?v=20261202-swap"></script>
-<script src="edit-guard.js?v=quiet-conflicts"></script>
+<script src="edit-guard.js?v=20261228-merge-dock-edits"></script>
 <script src="access-control.js?v=20261204-chat-users"></script>
 <script>
 (async()=>{
@@ -902,7 +902,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
 
     const releaseTrailerButton=$("releaseTrailer"),trailerActivityList=$("trailerActivityList");
     let trailerActivityRows=[],trailerActivityChannel=null,trailerActivityTimer=null,trailerActivityLoading=false,trailerActivityHasMore=true,trailerActivityLoadVersion=0;
-    const docks=new Map(),activityIndicators=new Map(),activityStatusCache=new Map(); let currentUser=null,selectedDockId=null,dockChannel=null,historyChannel=null,chatChannel=null,presenceChannel=null,selectedMoveBuilding=null,pendingMove=null,initialStatus=null,initialCustomStatusText="",expandedActivityId=null,activityIndicatorRows=[],chatMessages=[],doneExpiryTimer=null,moveFadeTimer=null,pendingMoveCompletion=null,moveCompletionBusy=false;
+    const docks=new Map(),activityIndicators=new Map(),activityStatusCache=new Map(); let currentUser=null,selectedDockId=null,dockChannel=null,historyChannel=null,chatChannel=null,presenceChannel=null,selectedMoveBuilding=null,pendingMove=null,dockDraftBase=null,initialStatus=null,initialCustomStatusText="",expandedActivityId=null,activityIndicatorRows=[],chatMessages=[],doneExpiryTimer=null,moveFadeTimer=null,pendingMoveCompletion=null,moveCompletionBusy=false;
     const access=window.createDockAccess(supabase,()=>currentUser);
 
     const batchSelectedDockIds=new Set();
@@ -2369,6 +2369,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
       window.EditGuard?.unpin("docks");window.EditGuard?.pin("docks",d);
       releaseTrailerButton.classList.toggle("hidden",!d.trailer_number||!access.can("assign_trailers"));
       releaseTrailerButton.textContent=`Release ${d.trailer_number||"Trailer"} / Liberar remolque`;
+      dockDraftBase={...d};
       initialStatus=normalizedStatus(d.status);
       initialCustomStatusText=String(d.custom_status_text||"");
       const currentInstructionType=activeInstructionType(d);
@@ -2393,7 +2394,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
       for(const row of event.detail.rows)docks.set(row.id,row);
       renderEverything();if(selectedDockId)openDock(selectedDockId);
     });
-    function closeModal(){window.EditGuard?.unpin("docks");actionBackdrop.classList.add("hidden");selectedDockId=null;selectedMoveBuilding=null;pendingMove=null;initialStatus=null;initialCustomStatusText="";customStatusText.value="";customStatusWrap.classList.add("hidden")}
+    function closeModal(){window.EditGuard?.unpin("docks");actionBackdrop.classList.add("hidden");selectedDockId=null;selectedMoveBuilding=null;pendingMove=null;dockDraftBase=null;initialStatus=null;initialCustomStatusText="";customStatusText.value="";customStatusWrap.classList.add("hidden")}
     async function updateSelected(payload,success){
       if(!selectedDockId)return null;
       modalMessage.textContent="Saving… / Guardando…";modalMessage.style.color="";
@@ -2405,6 +2406,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
         if(selectedDockId===data.id){
           const savedCustom=String(data.custom_status_text||"");
 
+          dockDraftBase={...data};
           statusSelect.value=data.status;initialStatus=data.status;initialCustomStatusText=savedCustom;
           emptyAvailability.value=data.empty_availability||"";
           renderStatusChoices();
@@ -2467,11 +2469,12 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
     }
     async function applyDockUpdate(){
       if(!selectedDockId)return;
-      const current=docks.get(selectedDockId);if(!current)return;
-      const currentStatus=normalizedStatus(current.status);
+      const live=docks.get(selectedDockId),current=dockDraftBase;
+      if(!live||!current||current.id!==selectedDockId)return;
+      const currentStatus=normalizedStatus(current.status),liveStatus=normalizedStatus(live.status);
       const relocate=statusSelect.value==="Relocate";
       if(relocate){
-        if(currentStatus==="Open Dock"||current.is_hidden){
+        if(liveStatus==="Open Dock"||live.is_hidden){
           modalMessage.style.color="#b91c1c";
           modalMessage.textContent="Relocate requires an occupied, visible source dock.";
           return;
@@ -2516,7 +2519,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
 
       const currentInstructionType=activeInstructionType(current);
 
-      if(pendingMove?.changed&&pendingMove.type==="Swap"&&(newStatus==="Open Dock"||pendingMove.dock==null)){
+      if(pendingMove?.changed&&pendingMove.type==="Swap"&&((statusChanged?newStatus:liveStatus)==="Open Dock"||pendingMove.dock==null)){
         modalMessage.style.color="#b91c1c";
         modalMessage.textContent="Swap requires two occupied docks. Choose a building and dock.";
         return;
@@ -2886,6 +2889,15 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
       moveCompletionBackdrop.classList.remove("hidden");
     }
 
+    async function refreshChangedRequest(){
+      expandedActivityId=null;
+      const message=$("requestOrderMessage");
+      const results=await Promise.allSettled([loadDocks(),loadHistory(),loadActivityIndicators()]);
+      message.textContent=results.every(result=>result.status==="fulfilled")
+        ?"The request changed. Check the refreshed queue."
+        :"The request changed. Refresh the board before trying again.";
+      message.hidden=false;
+    }
     async function completeMoveFromPicker(destination){
       if(!access.can("respond_moves")||moveCompletionBusy||!pendingMoveCompletion)return;
       const {historyId}=pendingMoveCompletion;moveCompletionBusy=true;moveCompletionMessage.textContent="Completing move…";
@@ -2894,7 +2906,11 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
         const {error}=await supabase.rpc("respond_dock_activity",{p_history_id:historyId,p_status:"Done",p_destination_dock_id:destination.id});if(error)throw error;
         activityStatusCache.set(historyId,"Done");pendingLocalActivitySounds.delete(historyId+"|Done");playSound("done");expandedActivityId=historyId;moveCompletionBusy=false;closeMoveCompletionPicker(true);
         await Promise.all([loadDocks(),loadHistory(),loadActivityIndicators()]);
-      }catch(error){moveCompletionBusy=false;moveCompletionMessage.style.color="#b91c1c";moveCompletionMessage.textContent=error.message||"Could not complete move."}
+      }catch(error){
+        moveCompletionBusy=false;
+        if(error.code==="EDIT_CONFLICT"){closeMoveCompletionPicker(true);await refreshChangedRequest();return}
+        moveCompletionMessage.style.color="#b91c1c";moveCompletionMessage.textContent=error.message||"Could not complete move.";
+      }
     }
     async function setActivityStatus(historyId,status){
       if(!access.can("respond_moves")||!ACTIVITY_META[status])return;
@@ -2916,7 +2932,11 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
         const {error}=await supabase.rpc("respond_dock_activity",{p_history_id:historyId,p_status:status});if(error)throw error;
         activityStatusCache.set(historyId,status);pendingLocalActivitySounds.delete(soundKey);const sound=activitySoundKind(status);if(sound)playSound(sound);expandedActivityId=historyId;
         await Promise.all([loadDocks(),loadHistory(),loadActivityIndicators()]);
-      }catch(error){pendingLocalActivitySounds.delete(soundKey);if(error.code!=="EDIT_CONFLICT")alert("Could not update activity: "+error.message)}
+      }catch(error){
+        pendingLocalActivitySounds.delete(soundKey);
+        if(error.code==="EDIT_CONFLICT")await refreshChangedRequest();
+        else alert("Could not update activity: "+error.message);
+      }
     }
     async function saveRequestOrder(id,targetId,after){
       const previous=pendingRequests.map(row=>String(row.id));
@@ -3051,7 +3071,6 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
       renderChangedDockRows([previous,row]);
       if(!previous||previous.trailer_number!==row.trailer_number||payload.eventType==='DELETE')renderTrailerLists();
       renderTrailerPicker();
-      if(selectedDockId===row.id&&payload.eventType!=="DELETE"){modalMessage.style.color="#b45309";modalMessage.textContent="This dock changed on another screen. Your draft is preserved; saving will check for a conflict.";}
     }
     function handleHistoryRealtime(payload){
       const row=payload.new||payload.old;

@@ -161,7 +161,10 @@ window.supabase={...window.supabase,createClient(...args){
   stats.saves.push(performance.now()-started);if(stats.saves.length>100)stats.saves.shift();
   if(r.error)return r;
   if(!r.data?.ok){
-   if(r.data?.conflict){Object.values(r.data.current||{}).forEach(row=>remember("docks",row));showConflict("docks",r.data.current);}
+   if(r.data?.conflict){
+    Object.values(r.data.current||{}).forEach(row=>remember("docks",row));
+    if(name!=="respond_dock_activity")showConflict("docks",r.data.current);
+   }
    return {data:null,error:{message:r.data?.conflict?conflictMessage:(r.data?.message||"Dock action not applied."),code:r.data?.conflict?"EDIT_CONFLICT":"EDIT_REJECTED"}};
   }
   acceptOwn("docks",r.data.rows);
