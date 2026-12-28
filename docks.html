@@ -169,7 +169,7 @@ body{height:100dvh;overflow:hidden}
   <div class="dialog-heading"><h2 id="dockHistoryTitle">Dock History</h2><form method="dialog"><button aria-label="Close dock history">×</button></form></div>
   <p id="dockHistoryMessage" role="status"></p>
   <div class="scroll"><table>
-    <thead><tr><th>Changed</th><th>Username</th><th>Change</th><th>Previous</th><th>Updated</th></tr></thead>
+    <thead><tr><th>Changed</th><th>Username</th><th>Trailer#</th><th>Previous</th><th>Updated</th></tr></thead>
     <tbody id="dockHistoryEntries"></tbody>
   </table></div>
   <button id="dockHistoryMore" type="button" hidden>Load more</button>
@@ -211,7 +211,7 @@ async function loadDockHistory(){
   historyMore.disabled=true;
   historyMessage.textContent="Loading history…";
   try{
-    const {data,error}=await sb.rpc("get_dock_history_entries",{p_dock_id:historyDock.id,p_offset:historyCursor});
+    const {data,error}=await sb.rpc("get_dock_history_with_trailer",{p_dock_id:historyDock.id,p_offset:historyCursor});
     if(request!==historyRequest||!historyDialog.open)return;
     if(error)throw error;
     const page=data.slice(0,historyPageSize);
@@ -220,7 +220,7 @@ async function loadDockHistory(){
       time.dateTime=change.changed_at;
       time.textContent=historyDate.format(new Date(change.changed_at));
       entry.insertCell().append(time);
-      for(const value of [change.username||"Unknown",change.kind,change.previous_value||"—",change.new_value||"—"]){
+      for(const value of [change.username||"Unknown",change.trailer_number||"—",change.previous_value||"—",change.new_value||"—"]){
         entry.insertCell().textContent=value;
       }
       historyEntries.append(entry);
