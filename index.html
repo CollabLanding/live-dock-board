@@ -602,6 +602,11 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
 .yard-account-notifications [data-types]{padding-left:18px}
 .yard-account-notifications p:empty{display:none}
 </style>
+<style>
+#actionBackdrop[data-driver-dock] :is(#copyDockStatus,#pasteDockStatus,#hideDockButton,.action-choice,.modal-footer){display:none!important}
+#driverDockActions:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#driverDockActions button{min-height:44px}
+</style>
 </head>
 <body>
 <div id="app">
@@ -820,6 +825,10 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
 
 
       <div class="modal-footer"><button id="applyUpdate" class="primary" type="button">Update</button><button id="releaseTrailer" class="secondary release-trailer-btn hidden" type="button">Release Trailer</button></div>
+      <div id="driverDockActions" hidden>
+        <button id="driverVerifyContents" class="secondary" type="button">Verify Contents</button>
+        <button id="driverSealCheck" class="secondary" type="button">Seal Check</button>
+      </div>
       <div id="modalMessage" class="modal-message" aria-live="polite"></div>
     </div>
   </section>
@@ -1315,11 +1324,15 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
       renderChat();
     }
     const chatTyping=window.ChatTyping.create({client:supabase,input:chatInput,form:chatForm,anchor:chatNote,getUser:()=>currentUser,canChat:()=>access.can("chat"),name:()=>currentUser?.email?.split("@")[0]||"User",channelName:"yard-chat-typing"});
+    function postYardChat(message,user){
+      return supabase.from("chat_messages").insert({user_id:user.id,user_email:user.email||"",message})
+        .select("id,user_id,user_email,message,created_at").single();
+    }
     async function sendChatMessage(){if(!access.can("chat"))return;
       const message=chatInput.value.trim();
       if(!message||!currentUser)return;
       chatSend.disabled=true;chatInput.disabled=true;chatNote.textContent="Sending…";
-      const {data,error}=await supabase.from("chat_messages").insert({user_id:currentUser.id,user_email:currentUser.email||"",message}).select("id,user_id,user_email,message,created_at").single();
+      const {data,error}=await postYardChat(message,currentUser);
       chatSend.disabled=false;chatInput.disabled=false;
       if(error){chatNote.textContent="Could not send: "+error.message;chatInput.focus();return}
       chatInput.value="";chatNote.textContent="";upsertChatMessage(data);chatInput.focus();
@@ -2477,8 +2490,48 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
       renderStatusChoices();statusPanel.classList.remove("hidden");
       modalMessage.style.color="";modalMessage.textContent="Status pasted. Click Update to save.";
     });
-    function openDock(id){if(!access.can("update_status")&&!access.can("request_moves")&&!access.can("hide_docks")&&!access.can("assign_trailers"))return;
-      selectedDockId=id;selectedMoveBuilding=null;const d=docks.get(id);
+    const driverDockActions=$("driverDockActions");
+    const driverDockButtons=[$("driverVerifyContents"),$("driverSealCheck")];
+    let sendingDriverDockRequest=false;
+    async function requestDockWorker(task){
+      if(sendingDriverDockRequest||!actionBackdrop.hasAttribute("data-driver-dock")
+        ||boardScreen.dataset.yardRole!=="Driver"||!currentUser||!access.can("chat"))return;
+      const dock=docks.get(selectedDockId),user=currentUser;
+      if(!dock||dock.is_hidden){modalMessage.textContent="This dock is unavailable.";return}
+      const trailer=dock.trailer_number?(` · Trailer #${dock.trailer_number}`):"";
+      const message=`${task} requested · Building ${dock.building} Dock ${dockNumber(dock.dock_number,dock.building)}${trailer}`;
+      sendingDriverDockRequest=true;
+      for(const button of driverDockButtons)button.disabled=true;
+      modalMessage.style.color="";modalMessage.textContent="Sending to Team Chat…";
+      const stillOpen=()=>user===currentUser&&selectedDockId===dock.id&&!actionBackdrop.classList.contains("hidden");
+      try{
+        const {data,error}=await postYardChat(message,user);
+        if(error)throw error;
+        if(user===currentUser)upsertChatMessage(data);
+        if(stillOpen())modalMessage.textContent="Request sent to Team Chat.";
+      }catch{
+        if(stillOpen())modalMessage.textContent="Could not send the request. Try again.";
+      }finally{
+        sendingDriverDockRequest=false;
+        for(const button of driverDockButtons)button.disabled=false;
+      }
+    }
+    driverDockButtons[0].onclick=()=>requestDockWorker("Verify Contents");
+    driverDockButtons[1].onclick=()=>requestDockWorker("Seal Check");
+    function openDock(id){
+      const driver=boardScreen.dataset.yardRole==="Driver";
+      if(driver?!access.can("chat"):!access.can("update_status")&&!access.can("request_moves")&&!access.can("hide_docks")&&!access.can("assign_trailers"))return;
+      const d=docks.get(id);if(!d||d.is_hidden)return;
+      selectedDockId=id;selectedMoveBuilding=null;
+      actionBackdrop.toggleAttribute("data-driver-dock",driver);
+      driverDockActions.hidden=!driver;
+      if(driver){
+        actionTitle.textContent=`B: ${d.building} D:${dockNumber(d.dock_number,d.building)}`;
+        modalMessage.style.color="";modalMessage.textContent="";
+        refreshDownedDockWarning();actionBackdrop.classList.remove("hidden");
+        driverDockButtons[0].focus({preventScroll:true});
+        return;
+      }
       $("pasteDockStatus").disabled=!access.can("update_status")||!readCopiedDockStatus();
       window.EditGuard?.unpin("docks");window.EditGuard?.pin("docks",d);
       releaseTrailerButton.classList.toggle("hidden",!d.trailer_number||!access.can("assign_trailers"));
@@ -3427,7 +3480,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
       if(event.key!=="Enter"||event.defaultPrevented||event.isComposing||event.repeat)return;
       if(event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
       if(!moveCompletionBackdrop.classList.contains("hidden")||document.querySelector("dialog[open]"))return;
-      if(actionBackdrop.classList.contains("hidden"))return;
+      if(actionBackdrop.classList.contains("hidden")||actionBackdrop.hasAttribute("data-driver-dock"))return;
       const target=event.target;
       if(target.closest?.("textarea,[contenteditable],a,select"))return;
       const button=target.closest?.("button");
