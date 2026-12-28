@@ -272,7 +272,7 @@ html[data-theme="dark"] .yard-nav-primary a[aria-current="page"]{color:#fff}
 <link rel="stylesheet" href="access-control.css?v=20261009-roles">
 <script src="word-fit.js?v=20261026-stable-nav" defer></script>
 <script src="popup-dismiss.js?v=20261016" defer></script>
-<script src="site-language.js?v=20261228-selected-language" defer></script><script src="yard-account.js?v=20261223-dock-zoom" defer></script>
+<script src="site-language.js?v=20261228-selected-language" defer></script><script src="yard-push.js?v=20261228" defer></script><script src="yard-account.js?v=20261228-push" defer></script>
 <style id="yard-header-first-paint">
     .topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:16px}
     .topbar-brand{display:flex;align-items:center;gap:16px;min-width:0}
@@ -586,6 +586,14 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
 #yardChatUnread{border:1px solid var(--border);border-radius:999px;background:var(--panel);color:var(--text);padding:4px 8px;white-space:nowrap}
 #yardChatUnread[hidden]{display:none}
 #yardChatUnread span{display:inline-block;margin-left:3px;min-width:17px;padding:1px 4px;border-radius:999px;background:#2563eb;color:#fff;font-size:11px;text-align:center}
+</style>
+<style>
+.yard-account-notifications{margin-top:18px}
+.yard-account-notifications h3,.yard-account-notifications p{margin:4px 0 8px}
+.yard-account-notifications label{display:flex;align-items:center;gap:7px;margin:6px 0;font-size:13px}
+.yard-account-notifications label input{width:auto;min-height:0;margin:0}
+.yard-account-notifications [data-types]{padding-left:18px}
+.yard-account-notifications p:empty{display:none}
 </style>
 </head>
 <body>
@@ -1074,7 +1082,26 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
       });
     }
     const showLogin=()=>{setUnreadChat(0);for(const kind of yardNotices.keys())removeYardNotice(kind);pendingRequests=[];requestQueueLoaded=false;requestFetchVersion++;renderRequests();delete boardScreen.dataset.yardRole;placeActivityPanels();chatTyping.stop();$("authLoading").classList.add("hidden");loginScreen.classList.remove("hidden");boardScreen.classList.add("hidden")};
-    const showBoard=()=>{boardScreen.classList.remove("yard-loading");$("authLoading").classList.add("hidden");loginScreen.classList.add("hidden");boardScreen.classList.remove("hidden")};
+    function openYardPushTarget(kind){
+      if(!currentUser||boardScreen.classList.contains("hidden"))return;
+      if(kind==="chat"&&access.can("chat"))openYardChat();
+      if(kind==="requests"&&access.can("view_activity")){
+        requestsPanel.scrollIntoView({block:"start"});
+        $("requestsTitle").focus({preventScroll:true});
+      }
+    }
+    navigator.serviceWorker?.addEventListener("message",event=>{
+      if(event.data?.type==="yard-view-notification")openYardPushTarget(event.data.kind);
+    });
+    const showBoard=()=>{
+      boardScreen.classList.remove("yard-loading");$("authLoading").classList.add("hidden");
+      loginScreen.classList.add("hidden");boardScreen.classList.remove("hidden");
+      const url=new URL(location.href),kind=url.searchParams.get("yardNotification");
+      if(kind==="chat"||kind==="requests"){
+        url.searchParams.delete("yardNotification");history.replaceState(history.state,"",url);
+        requestAnimationFrame(()=>openYardPushTarget(kind));
+      }
+    };
 
     function applyTheme(theme,save=true){
       currentTheme=theme==="dark"?"dark":"light";

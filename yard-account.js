@@ -75,6 +75,7 @@ function watchLatestBoardSession(client,clearDeviceSession){
    applyDockZoom();
  }
  window.SiteLanguage.mount(dialog.querySelector("#yardAccountLanguage"));
+ window.YardPush?.mount(dialog.querySelector("#yardAccountLanguage"));
  button.addEventListener("click",()=>{if(!roleLabel)dialog.querySelector("#accountRole").textContent=button.dataset.accountRole||"";const email=button.dataset.accountEmail||button.textContent;dialog.querySelector("#accountUsername").textContent=email.split("@")[0];dialog.querySelector("#accountEmail").textContent=button.dataset.accountEmail||"";resetPassword();dialog.showModal();window.SiteLanguage.apply()});
  const form=dialog.querySelector("#yardPasswordForm"),newPassword=dialog.querySelector("#yardNewPassword"),confirmPassword=dialog.querySelector("#yardConfirmPassword"),passwordMessage=dialog.querySelector("#yardPasswordMessage"),savePassword=dialog.querySelector("#yardSavePassword");
  let working=false;
