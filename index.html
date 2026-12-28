@@ -576,6 +576,17 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
 .sound-controls #soundVolume:active,.sound-controls #soundVolume:focus:not(:focus-visible){outline:none;box-shadow:none;border-color:transparent}
 </style>
 <link rel="stylesheet" href="yard-status-colors.css?v=1">
+<style>
+#yardNotices{position:fixed;right:14px;z-index:1200;width:min(360px,calc(100vw - 28px));display:grid;gap:8px;pointer-events:none}
+.yard-notice{display:flex;align-items:start;border:1px solid var(--border);border-left:4px solid var(--accent);border-radius:11px;background:var(--panel);color:var(--text);box-shadow:0 6px 20px #0004;pointer-events:auto}
+.yard-notice-open,.yard-notice-close{border:0;background:transparent;color:inherit}
+.yard-notice-open{display:grid;gap:3px;flex:1;min-width:0;text-align:left;padding:10px 12px}
+.yard-notice-open span{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.yard-notice-close{margin:4px;padding:3px 8px;font-size:18px}
+#yardChatUnread{border:1px solid var(--border);border-radius:999px;background:var(--panel);color:var(--text);padding:4px 8px;white-space:nowrap}
+#yardChatUnread[hidden]{display:none}
+#yardChatUnread span{display:inline-block;margin-left:3px;min-width:17px;padding:1px 4px;border-radius:999px;background:#2563eb;color:#fff;font-size:11px;text-align:center}
+</style>
 </head>
 <body>
 <div id="app">
@@ -606,11 +617,13 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
           <span class="switch-track"><span class="switch-thumb"></span></span>
           <span class="theme-label dark-label">Dark</span>
         </label>
+        <button id="yardChatUnread" type="button" aria-controls="yardTeamChat" hidden>Chat <span></span></button>
         <label class="sound-controls"><span aria-hidden="true">🔊</span><input id="soundVolume" type="range" min="0" max="1" step="0.01" value="0.5" aria-label="Sound volume"></label>
         <button id="userEmail" class="user-email" type="button" aria-haspopup="dialog" aria-label="Account Options"></button><small id="dockRoleLabel"></small><button id="signOutBtn" class="secondary small">Sign out</button>
       </div>
     </header>
 <script>(()=>{try{const b=document.getElementById("userEmail")||document.getElementById("userLabel");b.textContent=sessionStorage.getItem("ltb-header-name")||"";const t=document.getElementById("themeToggle");t.checked=document.documentElement.dataset.theme==="dark";if(sessionStorage.getItem("ltb-header-admin")==="true")for(const id of ["dockTrailersLink","dockDocksLink","dockAnalyticsLink"])document.getElementById(id).hidden=false;const badge=document.getElementById("connectionBadge"),saved=JSON.parse(sessionStorage.getItem("ltb-header-connection")||"null");if(saved){badge.textContent=saved.text;badge.className=saved.className}}catch{}})();</script>
+    <div id="yardNotices" aria-live="polite" aria-label="Yard notifications"></div>
     <div class="yard-page-scroll"><div class="yard-page-content">
     <div id="authLoading" role="status"><p></p></div>
 
@@ -665,7 +678,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
     <div class="yard-workspace">
       <div class="dock-activity-stack">
       <section id="dockRequestsPanel" class="panel dock-history-panel" aria-labelledby="requestsTitle">
-        <div class="section-heading"><h2 id="requestsTitle">Requests</h2></div>
+        <div class="section-heading"><h2 id="requestsTitle" tabindex="-1">Requests</h2></div>
         <div id="requestsList" class="activity-list"></div><p id="requestOrderMessage" role="status" class="activity-empty" hidden></p>
       </section>
       <section id="dockRecentPanel" class="panel dock-history-panel" aria-labelledby="recentActivityTitle">
@@ -690,8 +703,8 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
         <div id="trailerActivityList" class="activity-list" aria-live="polite"><div class="activity-empty">No trailer activity yet.</div></div>
       </section>
 
-      <section class="panel chat-panel">
-        <div class="section-heading chat-heading"><div><h2>Team Chat</h2></div><button id="clearChatHistory" class="clear-chat-btn" type="button">Clear Chat</button></div>
+      <section class="panel chat-panel" id="yardTeamChat" aria-labelledby="yardChatTitle">
+        <div class="section-heading chat-heading"><div><h2 id="yardChatTitle">Team Chat</h2></div><button id="clearChatHistory" class="clear-chat-btn" type="button">Clear Chat</button></div>
       <section class="active-users-panel" aria-label="Active users">
         <div class="active-users-heading"><h3><span id="dockActiveTitle">Active Users</span><a id="dockAccessLink" href="#user-access" hidden>Active Users</a></h3><span id="activeUsersCount" class="active-count">0</span></div>
         <div id="activeUsersList" class="active-users-list"><div class="active-empty"></div></div>
@@ -1009,7 +1022,58 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
       }
     }
 
-    const showLogin=()=>{pendingRequests=[];requestQueueLoaded=false;requestFetchVersion++;renderRequests();delete boardScreen.dataset.yardRole;placeActivityPanels();chatTyping.stop();$("authLoading").classList.add("hidden");loginScreen.classList.remove("hidden");boardScreen.classList.add("hidden")};
+    const noticeHost=$("yardNotices"),unreadButton=$("yardChatUnread");
+    const yardNotices=new Map();
+    let unreadChat=0,chatInView=false;
+    function removeYardNotice(kind){
+      const notice=yardNotices.get(kind);
+      if(!notice)return;
+      clearTimeout(notice.timer);notice.element.remove();yardNotices.delete(kind);
+    }
+    function showYardNotice(kind,title,detail,open){
+      removeYardNotice(kind);
+      const element=document.createElement("div");
+      element.className="yard-notice";
+      const action=document.createElement("button"),close=document.createElement("button");
+      action.type=close.type="button";
+      action.className="yard-notice-open";close.className="yard-notice-close";
+      close.textContent="×";close.setAttribute("aria-label","Dismiss notification");
+      const heading=document.createElement("strong"),description=document.createElement("span");
+      heading.textContent=title;description.textContent=detail;
+      if(kind==="chat")description.dataset.noTranslate="";
+      action.append(heading,description);element.append(action,close);
+      action.onclick=()=>{removeYardNotice(kind);open();};
+      close.onclick=()=>removeYardNotice(kind);
+      noticeHost.style.top=Math.max(8,boardScreen.querySelector(".topbar").getBoundingClientRect().bottom+8)+"px";
+      noticeHost.append(element);
+      yardNotices.set(kind,{element,timer:setTimeout(()=>removeYardNotice(kind),8000)});
+    }
+    function setUnreadChat(count){
+      unreadChat=count;
+      unreadButton.hidden=!count||!access.can("chat");
+      unreadButton.querySelector("span").textContent=count>99?"99+":String(count);
+      unreadButton.setAttribute("aria-label","Open Team Chat, "+count+" unread "+(count===1?"message":"messages"));
+    }
+    function markYardChatRead(){
+      setUnreadChat(0);removeYardNotice("chat");
+    }
+    function openYardChat(){
+      if(!access.can("chat"))return;
+      $("yardTeamChat").scrollIntoView({block:"start"});
+      chatInput.focus({preventScroll:true});
+      markYardChatRead();
+    }
+    unreadButton.onclick=openYardChat;
+    if("IntersectionObserver" in window){
+      new IntersectionObserver(([entry])=>{
+        chatInView=entry.isIntersecting&&entry.intersectionRatio>=.35;
+        if(chatInView&&!document.hidden)markYardChatRead();
+      },{root:boardScreen.querySelector(".yard-page-scroll"),threshold:[.35]}).observe(chatList);
+      document.addEventListener("visibilitychange",()=>{
+        if(chatInView&&!document.hidden)markYardChatRead();
+      });
+    }
+    const showLogin=()=>{setUnreadChat(0);for(const kind of yardNotices.keys())removeYardNotice(kind);pendingRequests=[];requestQueueLoaded=false;requestFetchVersion++;renderRequests();delete boardScreen.dataset.yardRole;placeActivityPanels();chatTyping.stop();$("authLoading").classList.add("hidden");loginScreen.classList.remove("hidden");boardScreen.classList.add("hidden")};
     const showBoard=()=>{boardScreen.classList.remove("yard-loading");$("authLoading").classList.add("hidden");loginScreen.classList.add("hidden");boardScreen.classList.remove("hidden")};
 
     function applyTheme(theme,save=true){
@@ -1086,7 +1150,10 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
       if(!soundEnabled)return;
       const ctx=unlockAudio();
       if(!ctx||ctx.state!=="running")return;
-      if(kind==="new-request"){
+      if(kind==="chat-message"){
+        scheduleTone(ctx,860,0,.09,.5,"sine");
+        scheduleTone(ctx,1290,.006,.065,.16,"sine");
+      }else if(kind==="new-request"){
         // Pair each wooden-bar fundamental with a short, quieter overtone.
         scheduleTone(ctx,1046.5,0,.15,.72);
         scheduleTone(ctx,1046.5*3.9,0,.042,.13);
@@ -1416,7 +1483,19 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
       const next=data||[];
       if(requestQueueLoaded){
         const previousIds=new Set(pendingRequests.map(row=>String(row.id)));
-        if(next.some(row=>!previousIds.has(String(row.id))))playSound("new-request");
+        const added=next.filter(row=>!previousIds.has(String(row.id)));
+        if(added.length){
+          playSound("new-request");
+          const incoming=added.filter(row=>row.changed_by!==user.id);
+          if(incoming.length){
+            const row=incoming[0];
+            showYardNotice("request",incoming.length===1?"New yard request":incoming.length+" new yard requests",
+              incoming.length===1?"Building "+row.building+", Dock "+dockNumber(row.dock_number,row.building):"Open the request queue to review them.",()=>{
+                requestsPanel.scrollIntoView({block:"start"});
+                $("requestsTitle").focus({preventScroll:true});
+              });
+          }
+        }
       }
       requestQueueLoaded=true;
       if(next.length&&JSON.stringify(next)===JSON.stringify(pendingRequests)&&requestsList.firstElementChild
@@ -3074,7 +3153,17 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
       Promise.all([loadHistory(),loadActivityIndicators()]);
     }
     function handleChatRealtime(payload){
-      if(payload.eventType==="INSERT"&&payload.new)upsertChatMessage(payload.new);
+      const row=payload.new,user=currentUser;
+      if(payload.eventType!=="INSERT"||!row||!user||!access.can("chat"))return;
+      const isNew=!chatMessages.some(message=>String(message.id)===String(row.id));
+      upsertChatMessage(row);
+      if(row.message===CHAT_CLEAR_SENTINEL){markYardChatRead();return}
+      if(!isNew||row.user_id===user.id||(row.user_email&&row.user_email.toLowerCase()===user.email?.toLowerCase()))return;
+      playSound("chat-message");
+      if(chatInView&&!document.hidden)return;
+      setUnreadChat(unreadChat+1);
+      const preview=String(row.message||"").replace(/\s+/g," ").trim();
+      showYardNotice("chat","New Team Chat message",userName(row.user_email)+": "+preview.slice(0,120)+(preview.length>120?"…":""),openYardChat);
     }
     function subscribeRealtime(){
       window.DockVoice?.connect(supabase,currentUser.id);
