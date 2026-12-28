@@ -272,7 +272,7 @@ html[data-theme="dark"] .yard-nav-primary a[aria-current="page"]{color:#fff}
 <link rel="stylesheet" href="access-control.css?v=20261009-roles">
 <script src="word-fit.js?v=20261026-stable-nav" defer></script>
 <script src="popup-dismiss.js?v=20261016" defer></script>
-<script src="site-language.js?v=20261215-swap" defer></script><script src="yard-account.js?v=20261223-dock-zoom" defer></script>
+<script src="site-language.js?v=20261228-selected-language" defer></script><script src="yard-account.js?v=20261223-dock-zoom" defer></script>
 <style id="yard-header-first-paint">
     .topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:16px}
     .topbar-brand{display:flex;align-items:center;gap:16px;min-width:0}
@@ -730,65 +730,65 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
     <header class="modal-head">
       <div class="dock-title-tools"><h2 id="actionTitle" data-no-translate>Dock</h2><button id="copyDockStatus" class="secondary small" type="button">Copy</button><button id="pasteDockStatus" class="secondary small" type="button" disabled>Paste</button></div>
       <div class="modal-head-actions">
-        <button id="hideDockButton" class="hide-dock-header-btn" type="button" title="Hide this dock / Ocultar esta puerta">Hide</button>
+        <button id="hideDockButton" class="hide-dock-header-btn" type="button" title="Hide this dock">Hide</button>
         <button id="closeAction" class="close-btn" type="button" aria-label="Close">×</button>
       </div>
     </header>
     <div class="modal-body">
       <p id="dockDownedWarning" class="downed-warning" hidden></p>
       <div class="action-choice">
-        <div id="statusToggle" class="action-heading"><span class="status-heading-default">Update Status / Actualizar estado</span><span id="dockTransferPlan" data-no-translate></span></div>
+        <div id="statusToggle" class="action-heading"><span class="status-heading-default">Update Status</span><span id="dockTransferPlan" data-no-translate></span></div>
         <div id="statusPanel" class="action-panel">
           <div class="status-select-row">
             <div>
-              <div style="margin-bottom:8px;font-size:13px;font-weight:900">Status / Estado</div>
-              <div id="statusOptionGrid" class="status-option-grid" role="group" aria-label="Status / Estado"></div>
+              <div style="margin-bottom:8px;font-size:13px;font-weight:900">Status</div>
+              <div id="statusOptionGrid" class="status-option-grid" role="group" aria-label="Status"></div>
               <select id="statusSelect" class="hidden" aria-hidden="true" tabindex="-1"></select>
             </div>
-            <label class="empty-availability hidden" id="emptyAvailabilityWrap" for="emptyAvailability">Empty trailer availability / Disponibilidad del remolque vacío
+            <label class="empty-availability hidden" id="emptyAvailabilityWrap" for="emptyAvailability">Empty trailer availability
               <select id="emptyAvailability">
-                <option value="">Choose availability / Elija disponibilidad</option>
-                <option value="In Use">Empty-In Use / Vacío-En uso</option>
-                <option value="Available">Empty-Available / Vacío-Disponible</option>
+                <option value="">Choose availability</option>
+                <option value="In Use">Empty-In Use</option>
+                <option value="Available">Empty-Available</option>
               </select>
             </label>
-            <label id="customStatusWrap" class="hidden">Custom text / Texto personalizado
-              <input id="customStatusText" type="text" maxlength="28" placeholder="Text for dock square / Texto para el cuadro" autocomplete="off">
-              <small style="display:block;margin-top:5px;color:var(--muted);font-size:11px">Maximum 28 characters / Máximo 28 caracteres</small>
+            <label id="customStatusWrap" class="hidden">Custom text
+              <input id="customStatusText" type="text" maxlength="28" placeholder="Text for dock square" autocomplete="off">
+              <small style="display:block;margin-top:5px;color:var(--muted);font-size:11px">Maximum 28 characters</small>
             </label>
           </div>
         </div>
       </div>
 
       <div class="action-choice">
-        <div id="moveToggle" class="action-heading">Move / Mover</div>
+        <div id="moveToggle" class="action-heading">Move</div>
         <div id="movePanel" class="action-panel">
           <div id="currentMove" class="move-current hidden"></div>
 
-          <div class="instruction-type-picker" aria-label="Request type / Tipo de solicitud">
-            <button id="requestMoveType" class="instruction-type-btn active" type="button">Move / Mover</button>
-            <button id="requestAdjustType" class="instruction-type-btn" type="button">Adjust / Ajustar</button>
+          <div class="instruction-type-picker" aria-label="Request type">
+            <button id="requestMoveType" class="instruction-type-btn active" type="button">Move</button>
+            <button id="requestAdjustType" class="instruction-type-btn" type="button">Adjust</button>
             <button id="requestSwapType" class="instruction-type-btn" type="button">Swap</button>
-            <button id="requestSealType" class="instruction-type-btn" type="button">Seal Check / Revisar sello</button>
+            <button id="requestSealType" class="instruction-type-btn" type="button">Seal Check</button>
           </div>
 
           <div id="moveDestinationArea">
             <div class="building-picker">
-              <button id="pick100" class="building-btn" type="button">Building 100 / Edificio 100</button>
-              <button id="pick200" class="building-btn" type="button">Building 200 / Edificio 200</button>
-              <button id="pick300" class="building-btn" type="button">Building 300 / Edificio 300</button>
+              <button id="pick100" class="building-btn" type="button">Building 100</button>
+              <button id="pick200" class="building-btn" type="button">Building 200</button>
+              <button id="pick300" class="building-btn" type="button">Building 300</button>
             </div>
             <div id="dockPickerWrap" class="hidden">
               <div id="dockGroupBar" class="dock-group-bar" aria-label="Grouping"></div><div id="dockPickerTitle" class="hidden"></div>
               <div id="dockPicker" class="dock-picker"></div>
             </div>
           </div>
-          <button id="clearMove" type="button" class="danger small hidden" style="margin-top:12px">Clear request / Borrar solicitud</button>
+          <button id="clearMove" type="button" class="danger small hidden" style="margin-top:12px">Clear request</button>
         </div>
       </div>
 
 
-      <div class="modal-footer"><button id="applyUpdate" class="primary" type="button">Update / Actualizar</button><button id="releaseTrailer" class="secondary release-trailer-btn hidden" type="button">Release Trailer / Liberar remolque</button></div>
+      <div class="modal-footer"><button id="applyUpdate" class="primary" type="button">Update</button><button id="releaseTrailer" class="secondary release-trailer-btn hidden" type="button">Release Trailer</button></div>
       <div id="modalMessage" class="modal-message" aria-live="polite"></div>
     </div>
   </section>
@@ -808,11 +808,11 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
       <div>
         <div style="margin-bottom:8px;font-size:13px;font-weight:900">Status</div>
         <div id="batchStatusOptionGrid" class="status-option-grid" role="group" aria-label="Batch status"></div>
-        <label class="empty-availability hidden" id="batchEmptyAvailabilityWrap" for="batchEmptyAvailability">Empty trailer availability / Disponibilidad del remolque vacío
+        <label class="empty-availability hidden" id="batchEmptyAvailabilityWrap" for="batchEmptyAvailability">Empty trailer availability
               <select id="batchEmptyAvailability">
-                <option value="">Choose availability / Elija disponibilidad</option>
-                <option value="In Use">Empty-In Use / Vacío-En uso</option>
-                <option value="Available">Empty-Available / Vacío-Disponible</option>
+                <option value="">Choose availability</option>
+                <option value="In Use">Empty-In Use</option>
+                <option value="Available">Empty-Available</option>
               </select>
             </label>
         <label id="batchCustomWrap" class="hidden" style="display:block;margin-top:12px">Custom text
@@ -853,7 +853,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
   <section class="action-modal move-completion-modal" role="dialog" aria-modal="true" aria-labelledby="moveCompletionTitle">
     <header class="modal-head">
       <div>
-        <h2 id="moveCompletionTitle">Choose Destination Dock / Elegir puerta de destino</h2>
+        <h2 id="moveCompletionTitle">Choose Destination Dock</h2>
         <p id="moveCompletionSubtitle"></p>
       </div>
       <button id="closeMoveCompletion" class="close-btn" type="button" aria-label="Close">×</button>
@@ -931,18 +931,18 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
       "Destruction":{cls:"status-oos",short:"DESTRUCTION",color:"var(--oos)"}
     };
     const STATUS_OPTIONS=[
-      ["Open Dock","Open / Abierto"],
-      ["Empty Trailer","Empty / Vacío"],
-      ["Loading","Loading / Cargando"],
-      ["Loaded","Loaded / Cargado"],
-      ["In Progress","Unloading / Descargando"],
-      ["Ready","Ready / Listo"],
-      ["Finished Product","Finished Product / Producto terminado"],
-      ["3PL","3PL / Logística de terceros"],
-      ["Need An Empty","Need An Empty / Necesita un vacío"],
-      ["Relocate","Relocate / Reubicar"],
-      ["Destruction","Destruction / Destrucción"],
-      ["Custom","Custom / Personalizado"]
+      ["Open Dock","Open"],
+      ["Empty Trailer","Empty"],
+      ["Loading","Loading"],
+      ["Loaded","Loaded"],
+      ["In Progress","Unloading"],
+      ["Ready","Ready"],
+      ["Finished Product","Finished Product"],
+      ["3PL","3PL"],
+      ["Need An Empty","Need An Empty"],
+      ["Relocate","Relocate"],
+      ["Destruction","Destruction"],
+      ["Custom","Custom"]
     ];
     function renderStatusChoices(){
       const current=statusSelect.value;
@@ -972,7 +972,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
         option.textContent=label;
         statusSelect.appendChild(option);
       }
-      const legacyClosed=new Option("Closed / Cerrado","Closed");
+      const legacyClosed=new Option("Closed","Closed");
       legacyClosed.hidden=true;
       statusSelect.appendChild(legacyClosed);
       if(current==="Closed"||STATUS_OPTIONS.some(([value])=>value===current)) statusSelect.value=current;
@@ -993,21 +993,6 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
     }
     const storedDockStatus=status=>status==="Destruction"?"Out of Service":status;
     const normalizedStatus=s=>legacyStatus[s]||s||"Open Dock";
-    const STATUS_BILINGUAL={
-      "Open Dock":"OPEN / ABIERTO",
-      "Empty Trailer":"EMPTY / VACÍO",
-      "Loading":"LOADING / CARGANDO",
-      "Loaded":"LOADED / CARGADO",
-      "In Progress":"UNLOADING / DESCARGANDO",
-      "Ready":"READY / LISTO",
-      "Finished Product":"FINISHED PRODUCT / PRODUCTO TERMINADO",
-      "3PL":"3PL / LOGÍSTICA DE TERCEROS",
-      "Need An Empty":"NEED AN EMPTY / NECESITA UN VACÍO",
-      "Custom":"CUSTOM / PERSONALIZADO",
-      "Closed":"CLOSED / CERRADO",
-      "Destruction":"DESTRUCTION / DESTRUCCIÓN"
-    };
-    const sideBilingual=side=>side==="Parking Lot"?"Parking Lot Side / Lado del estacionamiento":side==="Opposite Side"?"Opposite Side / Lado opuesto":`${side} / ${side}`;
     const userName=emailAddress=>String(emailAddress||"").split("@")[0]||"user";
     const setConnection=(text,mode="")=>{connectionBadge.textContent=text;connectionBadge.className="connection-badge"+(mode?` ${mode}`:"")};
     const siteMap=boardScreen.querySelector(".site-map");
@@ -1717,7 +1702,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
 
       if(!hasStatusChange&&!hasInstructionChange){
         batchMessage.style.color="#b91c1c";
-        batchMessage.textContent="Choose a status and/or request / Elija un estado y/o solicitud.";
+        batchMessage.textContent="Choose a status and/or request.";
         return;
       }
 
@@ -1738,7 +1723,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
           const custom=batchCustomText.value.trim();
           if(!custom){
             batchMessage.style.color="#b91c1c";
-            batchMessage.textContent="Enter custom text / Ingrese texto personalizado.";
+            batchMessage.textContent="Enter custom text.";
             batchCustomText.focus();
             return;
           }
@@ -1773,7 +1758,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
           if(batchInstructionValue==="Move"){
             if(batchMoveBuilding==null){
               batchMessage.style.color="#b91c1c";
-              batchMessage.textContent="Choose a building for the batch Move / Elija un edificio.";
+              batchMessage.textContent="Choose a building for the batch Move.";
               return;
             }
             full.instruction_type="Move";
@@ -1793,7 +1778,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
 
       batchMessage.style.color="";
       if(!await confirmDownedTrailers(hasInstructionChange?"Update selected docks / request moves":"Update selected dock statuses",ids))return;
-      batchMessage.textContent="Updating selected docks… / Actualizando puertas…";
+      batchMessage.textContent="Updating selected docks…";
       applyBatchUpdate.disabled=true;
       const {data,error}=await supabase.from("docks").update(full).in("id",ids).select("*");
       applyBatchUpdate.disabled=false;
@@ -1825,7 +1810,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
       if(pendingMove?.type!=="Move")return;
       for(const group of dockGroups.filter(g=>Number(g.building)===selectedMoveBuilding)){
         const b=document.createElement("button");b.type="button";b.textContent=group.title;b.classList.toggle("selected",pendingMove?.group?.id===group.id);b.setAttribute("aria-pressed",String(pendingMove?.group?.id===group.id));b.title=group.dock_ids.map(id=>{const d=docks.get(id);return d?dockNumber(d.dock_number,d.building):null}).filter(n=>n!=null).join(", ");
-        b.onclick=()=>{pendingMove={type:"Move",building:selectedMoveBuilding,dock:null,group:{id:group.id,title:group.title,dock_ids:group.dock_ids},changed:true,clear:false};dockPicker.querySelectorAll(".dock-dest").forEach(n=>n.classList.remove("selected"));const buildingButton=$("pick"+selectedMoveBuilding);buildingButton.classList.remove("general-selected");buildingButton.textContent="Building / Edificio "+selectedMoveBuilding;renderDockGroupBar();modalMessage.textContent="Move → B"+selectedMoveBuilding+" · "+group.title;};bar.append(b);
+        b.onclick=()=>{pendingMove={type:"Move",building:selectedMoveBuilding,dock:null,group:{id:group.id,title:group.title,dock_ids:group.dock_ids},changed:true,clear:false};dockPicker.querySelectorAll(".dock-dest").forEach(n=>n.classList.remove("selected"));const buildingButton=$("pick"+selectedMoveBuilding);buildingButton.classList.remove("general-selected");buildingButton.textContent="Building "+selectedMoveBuilding;renderDockGroupBar();modalMessage.textContent="Move → B"+selectedMoveBuilding+" · "+group.title;};bar.append(b);
       }
     }
     function activeInstructionType(d){
@@ -2256,8 +2241,8 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
     function formatMove(building,dockNo,group){
       if(!building)return "";
       return dockNo!=null
-        ?`Building / Edificio ${building}, Dock / Puerta ${dockNumber(dockNo,building)}`
-        :`Building / Edificio ${building}${group?.title?" · "+group.title:" (General)"}`;
+        ?`Building ${building}, Dock ${dockNumber(dockNo,building)}`
+        :`Building ${building}${group?.title?" · "+group.title:" (General)"}`;
     }
     function sameMove(aBuilding,aDock,bBuilding,bDock){
       const ab=aBuilding==null?null:Number(aBuilding),bb=bBuilding==null?null:Number(bBuilding);
@@ -2285,14 +2270,14 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
         if(current.type!=="Move"){selectedMoveBuilding=null;resetMoveButtons();dockPickerWrap.classList.add("hidden");}
         pendingMove={type,building:current.type===type?current.building:null,dock:current.type===type?current.dock:null,group:current.type===type?current.group:null,changed:true,clear:false};
         showPendingMove(pendingMove.building
-          ?`Pending request / Solicitud pendiente: ${instructionLabel("Move",pendingMove.building,pendingMove.dock)}. Press Update / Presione Actualizar to save / para guardar.`
-          :"Move selected / Mover seleccionado: choose a building / elija un edificio.");
+          ?`Pending request: ${instructionLabel("Move",pendingMove.building,pendingMove.dock)}. Press Update to save.`
+          :"Move selected: choose a building.");
       }else{
         selectedMoveBuilding=null;
         resetMoveButtons();
         dockPickerWrap.classList.add("hidden");
         pendingMove={type,building:null,dock:null,changed:true,clear:false};
-        showPendingMove(`Pending request / Solicitud pendiente: ${instructionLabel(type,null,null)}. Press Update / Presione Actualizar to save / para guardar.`);
+        showPendingMove(`Pending request: ${instructionLabel(type,null,null)}. Press Update to save.`);
       }
       renderInstructionTypeButtons(type);
       modalMessage.textContent="";
@@ -2301,15 +2286,15 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
       for(const building of [100,200,300]){
         const button=$("pick"+building);
         button.classList.remove("active","general-selected");
-        button.textContent=`Building ${building} / Edificio ${building}`;
+        button.textContent=`Building ${building}`;
       }
     }
     function showPendingMove(_text){}
     function refreshCurrentMoveDisplay(d){
       const type=activeInstructionType(d);
       if(type){
-        const detail=type==="Move"?`Move to / Mover a ${formatMove(d.move_to_building,d.move_to_dock_number,d.move_to_group)}${d.move_to_dock_number!=null&&d.move_to_group?" · "+d.move_to_group.title:""}`:instructionLabel(type,d.move_to_building,d.move_to_dock_number);
-        currentMove.textContent=`Current request / Solicitud actual: ${detail}`;
+        const detail=type==="Move"?`Move to ${formatMove(d.move_to_building,d.move_to_dock_number,d.move_to_group)}${d.move_to_dock_number!=null&&d.move_to_group?" · "+d.move_to_group.title:""}`:instructionLabel(type,d.move_to_building,d.move_to_dock_number);
+        currentMove.textContent=`Current request: ${detail}`;
         currentMove.classList.remove("hidden");clearMove.classList.remove("hidden");
       }else{
         currentMove.classList.add("hidden");clearMove.classList.add("hidden");
@@ -2368,7 +2353,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
       $("pasteDockStatus").disabled=!access.can("update_status")||!readCopiedDockStatus();
       window.EditGuard?.unpin("docks");window.EditGuard?.pin("docks",d);
       releaseTrailerButton.classList.toggle("hidden",!d.trailer_number||!access.can("assign_trailers"));
-      releaseTrailerButton.textContent=`Release ${d.trailer_number||"Trailer"} / Liberar remolque`;
+      releaseTrailerButton.textContent=`Release ${d.trailer_number||"Trailer"}`;
       dockDraftBase={...d};
       initialStatus=normalizedStatus(d.status);
       initialCustomStatusText=String(d.custom_status_text||"");
@@ -2397,7 +2382,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
     function closeModal(){window.EditGuard?.unpin("docks");actionBackdrop.classList.add("hidden");selectedDockId=null;selectedMoveBuilding=null;pendingMove=null;dockDraftBase=null;initialStatus=null;initialCustomStatusText="";customStatusText.value="";customStatusWrap.classList.add("hidden")}
     async function updateSelected(payload,success){
       if(!selectedDockId)return null;
-      modalMessage.textContent="Saving… / Guardando…";modalMessage.style.color="";
+      modalMessage.textContent="Saving…";modalMessage.style.color="";
       const full={...payload,updated_by:currentUser.id,updated_by_email:currentUser.email};
       const {data,error}=await supabase.from("docks").update(full).eq("id",selectedDockId).select("*").single();
       if(error){modalMessage.textContent=error.message;modalMessage.style.color="#b91c1c";return null}
@@ -2432,13 +2417,13 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
       pendingMove={type,building,dock:null,changed:true,clear:false};
       btn.classList.add("active");
       btn.classList.toggle("general-selected",!swap);
-      if(!swap)btn.textContent=`Building / Edificio ${building} ✓ General`;
+      if(!swap)btn.textContent=`Building ${building} ✓ General`;
 
       dockPickerWrap.classList.remove("hidden");
-      dockPickerTitle.textContent=swap?"Choose a dock to swap with / Elija una puerta para intercambiar":`Choose a dock for a specific move, or leave blank for General / Elija una puerta específica o déjelo en blanco para General`;
+      dockPickerTitle.textContent=swap?"Choose a dock to swap with":`Choose a dock for a specific move, or leave blank for General`;
       dockPicker.innerHTML="";renderDockGroupBar();
 
-      showPendingMove(`Pending move / Movimiento pendiente: ${formatMove(building,null)}. Choose a dock below for a specific move, or press Update / Presione Actualizar for General.`);
+      showPendingMove(`Pending move: ${formatMove(building,null)}. Choose a dock below for a specific move, or press Update / Presione Actualizar for General.`);
       modalMessage.textContent="";
 
       const source=docks.get(selectedDockId);
@@ -2447,17 +2432,17 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
         const dest=[...docks.values()].find(d=>d.building===building&&d.dock_number===n);if(!dest)return;
         const b=document.createElement("button");b.type="button";b.className="dock-dest";b.textContent=dockNumber(n,building);
         const isSource=source&&dest.id===source.id;const occupied=normalizedStatus(dest.status)!=="Open Dock";
-        if(isSource){b.classList.add("source");b.disabled=true;b.title="This is the current dock / Esta es la puerta actual"}
+        if(isSource){b.classList.add("source");b.disabled=true;b.title="This is the current dock"}
         else if(swap&&(!occupied||dest.is_hidden||activeInstructionType(dest))){b.disabled=true;b.title="Swap requires an occupied, visible dock without an active request.";}
-        else if(occupied){if(!swap)b.classList.add("occupied");b.title=`Currently / Actualmente ${STATUS_BILINGUAL[normalizedStatus(dest.status)]||dest.status}`}
+        else if(occupied){if(!swap)b.classList.add("occupied");b.title=`Currently ${STATUS_META[normalizedStatus(dest.status)]?.short||dest.status}`}
 
         b.addEventListener("click",()=>{
           pendingMove={type,building,dock:n,group:null,changed:true,clear:false};renderDockGroupBar();
           [...dockPicker.querySelectorAll(".dock-dest")].forEach(x=>x.classList.remove("selected"));
           b.classList.add("selected");
           btn.classList.remove("general-selected");
-          btn.textContent=`Building / Edificio ${building}`;
-          showPendingMove(`Pending move / Movimiento pendiente: ${formatMove(building,n)}. Press Update / Presione Actualizar to save / para guardar.`);
+          btn.textContent=`Building ${building}`;
+          showPendingMove(`Pending move: ${formatMove(building,n)}. Press Update to save.`);
           modalMessage.textContent="";
         });
         dockPicker.appendChild(b)
@@ -2465,7 +2450,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
     }
     function markClearMove(){
       pendingMove={type:null,building:null,dock:null,changed:true,clear:true};selectedMoveBuilding=null;dockPickerWrap.classList.add("hidden");resetMoveButtons();
-      showPendingMove("Pending change / Cambio pendiente: clear the current request / borrar la solicitud actual. Press Update / Presione Actualizar to save / para guardar.");modalMessage.textContent="";
+      showPendingMove("Pending change: clear the current request. Press Update to save.");modalMessage.textContent="";
     }
     async function applyDockUpdate(){
       if(!selectedDockId)return;
@@ -2502,7 +2487,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
       if(!relocate&&newStatus==="Custom"){
         if(!typedCustom){
           modalMessage.style.color="#b91c1c";
-          modalMessage.textContent="Enter custom text / Ingrese texto personalizado.";
+          modalMessage.textContent="Enter custom text.";
           customStatusText.focus();
           return;
         }
@@ -2536,7 +2521,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
         }else if(pendingMove.type==="Move"||pendingMove.type==="Swap"){
           if(pendingMove.building==null){
             modalMessage.style.color="#b91c1c";
-            modalMessage.textContent="Choose a building for a Move / Elija un edificio para mover.";
+            modalMessage.textContent="Choose a building for a Move.";
             return;
           }
           payload.instruction_type=pendingMove.type;
@@ -2571,10 +2556,10 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
         &&!sameInstruction(currentInstructionType,current.move_to_building,current.move_to_dock_number,nextInstructionType,nextBuilding,nextDock);
 
       if(!statusChanged&&!customChanged&&!instructionWillChange&&!("empty_availability" in payload)){
-        modalMessage.style.color="#64748b";modalMessage.textContent="No changes selected / No se seleccionaron cambios.";return;
+        modalMessage.style.color="#64748b";modalMessage.textContent="No changes selected.";return;
       }
       if(!await confirmDownedTrailers(instructionWillChange?"Update dock / request move":"Update dock status",[selectedDockId,...destinationDockIds(nextBuilding,nextDock)]))return;
-      const saved=await updateSelected(payload,"Update saved / Actualización guardada.");
+      const saved=await updateSelected(payload,"Update saved.");
       if(saved){
         if(instructionWillChange&&payload.instruction_type)playSound("move");
         else if(statusChanged||customChanged||"empty_availability" in payload)playSound("status");
@@ -2845,7 +2830,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
 
       pendingMoveCompletion={historyId:String(historyId),activity:{...activity}};
       moveCompletionBusy=false;
-      moveCompletionSubtitle.textContent=relocate?"Relocate to any open dock / Reubicar a cualquier puerta abierta":`Move to Building ${building} / Mover a Edificio ${building} ${activity.new_move_to_group?" · "+activity.new_move_to_group.title:""} — select the destination dock`;
+      moveCompletionSubtitle.textContent=relocate?"Relocate to any open dock":`Move to Building ${building} ${activity.new_move_to_group?" · "+activity.new_move_to_group.title:""} — select the destination dock`;
       moveCompletionMessage.textContent="";
       moveCompletionMessage.style.color="";
       moveCompletionDockPicker.innerHTML="";
@@ -2873,13 +2858,13 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
         if(isSource){
           button.classList.add("source");
           button.disabled=true;
-          button.title="This is the source dock / Esta es la puerta de origen";
+          button.title="This is the source dock";
         }else if(!open||dest.is_hidden){
           button.classList.add("occupied");
           button.disabled=true;
-          button.title=`Currently / Actualmente ${STATUS_BILINGUAL[normalizedStatus(dest.status)]||dest.status}`;
+          button.title=`Currently ${STATUS_META[normalizedStatus(dest.status)]?.short||dest.status}`;
         }else{
-          button.title=`Complete move at Dock ${dockNumber(dest.dock_number,dest.building)} / Completar movimiento en puerta ${dockNumber(dest.dock_number,dest.building)}`;
+          button.title=`Complete move at Dock ${dockNumber(dest.dock_number,dest.building)}`;
           button.addEventListener("click",()=>completeMoveFromPicker(dest));
         }
 
