@@ -102,7 +102,7 @@
     .dock-group-bar{display:flex;flex-wrap:wrap;gap:7px;min-height:40px;margin:12px 0}.dock-group-bar button{border:1px solid var(--border);border-radius:8px;padding:8px 12px;background:var(--panel);color:var(--text);font-weight:800}.dock-group-bar button.selected{background:#2563eb;color:#fff;border-color:#2563eb}.dock-group-bar:empty{display:none}
     #dockGroupBar:empty ~ #dockPicker{margin-top:12px}
     .move-help{margin:0 0 12px;color:var(--muted);font-size:12px;line-height:1.45}.move-current,.move-pending{margin:0 0 12px;padding:11px 12px;border-radius:10px;font-size:13px;font-weight:700}.move-current{background:#eff6ff;color:#1e3a8a}.move-pending{background:#f0fdf4;color:#166534}
-    .dock-picker-title{margin:15px 0 8px;font-size:13px;color:var(--muted);font-weight:800}.dock-picker{display:grid;grid-template-columns:repeat(10,minmax(42px,1fr));gap:7px}.dock-dest{min-height:44px;border:1px solid var(--border);border-radius:9px;background:#fff;font-weight:900}.dock-dest:hover{border-color:var(--accent);color:var(--accent)}.dock-dest.selected{background:#eff6ff;border-color:var(--accent);color:var(--accent);box-shadow:0 0 0 2px rgba(37,99,235,.12)}.dock-dest.source{opacity:.45;cursor:not-allowed;text-decoration:line-through}.dock-dest.occupied{background:#f8fafc;color:#94a3b8}.dock-dest.selected.occupied{background:#eff6ff;color:var(--accent)}
+    .dock-picker-title{margin:15px 0 8px;font-size:13px;color:var(--muted);font-weight:800}.dock-picker{display:grid;grid-template-columns:repeat(10,minmax(42px,1fr));gap:7px}.dock-dest{min-height:44px;border:1px solid var(--border);border-radius:9px;background:#fff;font-weight:900}.dock-dest:hover{border-color:var(--accent);color:var(--accent)}.dock-dest.selected{background:#eff6ff;border-color:var(--accent);color:var(--accent);box-shadow:0 0 0 2px rgba(37,99,235,.12)}.dock-dest.source{opacity:.45;cursor:not-allowed;text-decoration:line-through}.dock-dest.occupied,#dockPicker .dock-dest:disabled:not(.source){background:#f8fafc;color:#94a3b8}.dock-dest.selected.occupied{background:#eff6ff;color:var(--accent)}
     .modal-footer{margin-top:16px;padding-top:16px;border-top:1px solid var(--border)}.modal-footer .primary{width:100%;min-height:50px;font-size:16px}.modal-message{margin-top:12px;min-height:20px;font-size:13px;color:var(--muted)}.batch-selected-list{margin:8px 0 14px;padding:9px 10px;border:1px solid var(--border);border-radius:10px;background:#f8fafc;color:var(--muted);font-size:12px;line-height:1.45}.batch-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:16px}.batch-actions button{min-width:145px}.batch-hide-btn{background:#e2e8f0;border-color:#cbd5e1;color:#334155}.batch-hide-btn:hover{background:#cbd5e1}
 
 
@@ -168,7 +168,7 @@
     html[data-theme="dark"] .building-btn.general-selected,
     html[data-theme="dark"] .dock-dest.selected{background:#172554;color:#93c5fd;border-color:#60a5fa}
     html[data-theme="dark"] .building-btn.active{color:#93c5fd;border-color:#60a5fa}
-    html[data-theme="dark"] .dock-dest.occupied{background:#0f172a;color:#64748b}
+    html[data-theme="dark"] .dock-dest.occupied,html[data-theme="dark"] #dockPicker .dock-dest:disabled:not(.source){background:#0f172a;color:#64748b}
     html[data-theme="dark"] .dock-dest.selected.occupied{background:#172554;color:#93c5fd}
     html[data-theme="dark"] .move-current{background:#172554;color:#bfdbfe}
     html[data-theme="dark"] .move-pending{background:#052e2b;color:#bbf7d0}
@@ -2648,7 +2648,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
         const occupied=normalizedStatus(dest.status)!=="Open Dock";
         if(dest.id===selectedDockId){button.classList.add("source");button.disabled=true;button.title="This is the current dock"}
         else if(swap&&(!occupied||activeInstructionType(dest))){button.disabled=true;button.title="Swap requires an occupied dock without an active request."}
-        else if(occupied){button.classList.add("occupied");button.title=`Currently ${STATUS_META[normalizedStatus(dest.status)]?.short||dest.status}`}
+        else if(occupied){if(!swap)button.classList.add("occupied");button.title=`Currently ${STATUS_META[normalizedStatus(dest.status)]?.short||dest.status}`}
 
         button.addEventListener("click",event=>{
           const toggle=event.ctrlKey||event.metaKey;
