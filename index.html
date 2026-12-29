@@ -1506,6 +1506,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
         d.is_hidden=Boolean(d.is_hidden);
         docks.set(d.id,d);
       });
+      rebuildActivityIndicators();
       renderEverything();
     }
     async function fetchHistoryRange(startMs,endMs){
@@ -1566,6 +1567,11 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
       pendingRequests=next;
       for(const row of pendingRequests)activityStatusCache.set(row.id,row.activity_status||null);
       renderRequests();
+      const previous=new Map(activityIndicators);
+      rebuildActivityIndicators();
+      const changed=[...new Set([...previous.keys(),...activityIndicators.keys()])]
+        .filter(id=>previous.get(id)?.status!==activityIndicators.get(id)?.status);
+      if(changed.length)renderChangedDockRows(changed.map(id=>docks.get(id)));
     }
     setInterval(()=>{if(!document.hidden)void loadRequests().catch(console.error)},5000);
     async function loadHistory(reset=false){
@@ -1626,7 +1632,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
     async function loadActivityIndicators(){
       const {data,error}=await supabase.from("dock_history")
         .select("id,dock_id,activity_status,activity_status_changed_at")
-        .not("activity_status","is",null)
+        .eq("activity_status","Done")
         .order("activity_status_changed_at",{ascending:false})
         .limit(1000);
       if(error)throw error;
@@ -1634,17 +1640,27 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
       rebuildActivityIndicators();
       renderEverything();
     }
+    function indicatorRequestIsActive(request){
+      const dock=docks.get(request.dock_id);
+      if(!dock||dock.is_hidden)return false;
+      if(dock.status==="Need An Empty"&&request.new_status==="Need An Empty"&&request.old_status!==request.new_status)return true;
+      const kind=historyInstructionType(request,"new");
+      return Boolean(kind&&sameInstruction(activeInstructionType(dock),dock.move_to_building,dock.move_to_dock_number,
+        kind,request.new_move_to_building,request.new_move_to_dock_number)
+        && JSON.stringify(dock.move_to_group||null)===JSON.stringify(request.new_move_to_group||null));
+    }
     function rebuildActivityIndicators(){
       activityIndicators.clear();
-      const now=Date.now(),seenDocks=new Set();
-      for(const row of activityIndicatorRows){
-        if(seenDocks.has(row.dock_id))continue;
-        seenDocks.add(row.dock_id);
-        const st=row.activity_status,meta=ACTIVITY_META[st];
-        if(!meta)continue;
-        const changed=Date.parse(row.activity_status_changed_at||0);
-        if(st==="Done"&&(!changed||now-changed>=300000))continue;
-        activityIndicators.set(row.dock_id,{status:st,changedAt:changed,flag:meta.flag});
+      const now=Date.now();
+      function add(row){
+        const status=row.activity_status,meta=ACTIVITY_META[status],changed=Date.parse(row.activity_status_changed_at||"");
+        if(!meta||!Number.isFinite(changed)||(status==="Done"&&now-changed>=300000))return;
+        const previous=activityIndicators.get(row.dock_id);
+        if(!previous||changed>previous.changedAt)activityIndicators.set(row.dock_id,{status,changedAt:changed,flag:meta.flag});
+      }
+      for(const row of activityIndicatorRows)add(row);
+      for(const row of pendingRequests){
+        if(row.activity_status!=="Done"&&indicatorRequestIsActive(row))add(row);
       }
       scheduleDoneExpiry();
     }
@@ -3262,6 +3278,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
         docks.set(row.id,row);
       }
       if(soundKind)playSound(soundKind);
+      rebuildActivityIndicators();
       renderChangedDockRows([previous,row]);
       if(!previous||previous.trailer_number!==row.trailer_number||payload.eventType==='DELETE')renderTrailerLists();
       renderTrailerPicker();
