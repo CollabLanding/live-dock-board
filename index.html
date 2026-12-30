@@ -1171,13 +1171,18 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
         localStorage.setItem(SOUND_VOLUME_KEY,String(soundLevel));
       }catch(_err){}
     }
-    function unlockAudio(){
+    function unlockAudio(gesture){
       if(!soundEnabled)return null;
       const AudioCtx=window.AudioContext||window.webkitAudioContext;
       if(!AudioCtx)return null;
       try{
-        if(!audioContext)audioContext=new AudioCtx();
-        if(audioContext.state==="suspended")audioContext.resume().catch(()=>{});
+        if(gesture?.isTrusted&&audioContext?.state==="interrupted"){
+          const interrupted=audioContext;
+          audioContext=null;
+          interrupted.close().catch(()=>{});
+        }
+        if(!audioContext||audioContext.state==="closed")audioContext=new AudioCtx();
+        if(audioContext.state!=="running")audioContext.resume().catch(()=>{});
         return audioContext;
       }catch(_err){return null}
     }
@@ -3460,8 +3465,18 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
       saveSoundPreferences();
       previewVolume();
     });
-    document.addEventListener("pointerdown",unlockAudio,{capture:true});
+    document.addEventListener("pointerdown",event=>{
+      if(event.pointerType==="mouse")unlockAudio(event);
+    },{capture:true});
+    document.addEventListener("pointerup",event=>{
+      if(event.pointerType!=="mouse")unlockAudio(event);
+    },{capture:true});
     document.addEventListener("keydown",unlockAudio,{capture:true});
+    function resumeBoardAudio(){
+      if(!document.hidden&&audioContext)unlockAudio();
+    }
+    document.addEventListener("visibilitychange",resumeBoardAudio);
+    window.addEventListener("pageshow",resumeBoardAudio);
     hideDockButton.addEventListener("click",hideCurrentDock);
     closeAction.addEventListener("click",closeModal);actionBackdrop.addEventListener("click",e=>{if(e.target===actionBackdrop)closeModal()});
     closeBatch.addEventListener("click",()=>closeBatchModal(true));
