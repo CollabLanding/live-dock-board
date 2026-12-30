@@ -1185,7 +1185,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
       const start=ctx.currentTime+startOffset;
       const osc=ctx.createOscillator(),gain=ctx.createGain();
       osc.type=type;osc.frequency.setValueAtTime(frequency,start);
-      const peak=Math.max(.0001,.095*soundLevel*amp);
+      const peak=Math.max(.0001,.285*soundLevel*amp);
       gain.gain.setValueAtTime(.0001,start);
       gain.gain.exponentialRampToValueAtTime(peak,start+.012);
       gain.gain.exponentialRampToValueAtTime(.0001,start+duration);
