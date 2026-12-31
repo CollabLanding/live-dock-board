@@ -164,6 +164,7 @@ body{height:100dvh;overflow:hidden}
 <section id="trailerPanel" class="panel" hidden><div class="toolbar"><input id="search" type="search" placeholder="Search trailers or notes…" aria-label="Search trailers"><span id="counts" class="counts"></span><button id="refresh" type="button">Refresh</button><button id="addTrailer" class="primary" type="button">Add Trailer</button></div><div class="scroll"><table><thead><tr><th data-sort="number">Trailer Number</th><th data-sort="category">Group</th><th data-sort="is_downed">Status</th><th data-sort="location_label">Storage Label</th><th data-sort="dock">Dock</th><th data-sort="notes">Notes</th><th>Actions</th></tr></thead><tbody id="trailerRows"></tbody></table></div></section>
 <dialog id="trailerHistory" aria-labelledby="trailerHistoryTitle">
   <div class="dialog-heading"><h2 id="trailerHistoryTitle">Trailer History</h2><form method="dialog"><button aria-label="Close trailer history">×</button></form></div>
+  <p id="trailerHistoryLocation"></p>
   <p id="trailerHistoryMessage" role="status"></p>
   <ol id="trailerHistoryEntries"></ol>
   <button id="trailerHistoryMore" type="button" hidden>Load more</button>
@@ -193,6 +194,7 @@ function openTrailerHistory(trailer){
   historyTrailer=trailer;
   historyCursor=0;
   historyEntries.replaceChildren();
+  $("trailerHistoryLocation").textContent="";
   $("trailerHistoryTitle").textContent="Trailer "+trailer.number+" History";
   historyMore.hidden=true;
   historyDialog.showModal();
@@ -204,12 +206,21 @@ async function loadTrailerHistory(){
   historyMore.disabled=true;
   historyMessage.textContent="Loading history…";
   try{
-    const {data,error}=await sb.from("trailer_history_records")
-      .select("id,changed_at,previous_status,new_status,previous_notes,new_notes")
-      .eq("trailer_id",historyTrailer.id).gt("id",historyCursor)
-      .order("id").limit(historyPageSize+1);
+    const trailerId=historyTrailer.id;
+    const [result,latest]=await Promise.all([
+      sb.from("trailer_history_records")
+        .select("id,changed_at,previous_status,new_status,previous_notes,new_notes,previous_location,new_location,previous_dock_status,new_dock_status")
+        .eq("trailer_id",trailerId).gt("id",historyCursor)
+        .order("id").limit(historyPageSize+1),
+      historyCursor?null:sb.from("trailer_change_history")
+        .select("new_location").eq("trailer_id",trailerId).not("new_location","is",null)
+        .order("id",{ascending:false}).limit(1).maybeSingle()
+    ]);
+    const {data,error}=result;
     if(request!==historyRequest||!historyDialog.open)return;
-    if(error)throw error;
+    if(error||latest?.error)throw error||latest.error;
+    if(latest)$("trailerHistoryLocation").textContent=latest.data
+      ?"Last known location: "+latest.data.new_location:"No location recorded yet.";
     const page=data.slice(0,historyPageSize);
     for(const change of page){
       const entry=document.createElement("li"),time=document.createElement("time");
@@ -221,15 +232,25 @@ async function loadTrailerHistory(){
         line.textContent=text;
         entry.append(line);
       };
-      addLine("Previous note: "+(change.previous_notes||"N/A"));
-      addLine("Updated note: "+(change.new_notes||"N/A"));
-      addLine("Previous status: "+(change.previous_status||"N/A"));
-      addLine("Updated status: "+(change.new_status||"N/A"));
+      if(change.previous_notes!==null||change.new_notes!==null){
+        addLine("Previous note: "+(change.previous_notes||"N/A"));
+        addLine("Updated note: "+(change.new_notes||"N/A"));
+      }
+      if(change.previous_status!==null||change.new_status!==null){
+        addLine("Previous fleet status: "+(change.previous_status||"N/A"));
+        addLine("Updated fleet status: "+(change.new_status||"N/A"));
+      }
+      if(change.new_location!==null){
+        addLine("Location: "+(change.previous_location?change.previous_location+" → ":"")+change.new_location);
+      }
+      if(change.new_dock_status!==null){
+        addLine("Trailer status at dock: "+(change.previous_dock_status?change.previous_dock_status+" → ":"")+change.new_dock_status);
+      }
       historyEntries.append(entry);
     }
     historyCursor=page.at(-1)?.id??historyCursor;
     historyMore.hidden=data.length<=historyPageSize;
-    historyMessage.textContent=historyCursor?"":"No status or note changes have been recorded.";
+    historyMessage.textContent=historyCursor?"":"No trailer history has been recorded.";
   }catch(error){
     if(request===historyRequest&&historyDialog.open){
       historyMessage.textContent="Could not load trailer history: "+error.message;
