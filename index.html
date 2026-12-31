@@ -9,7 +9,7 @@
  }
 })();
 </script>
-<script src="dock-labels.js?v=20261023-walls"></script>
+<script src="dock-labels.js?v=20261231-allen"></script>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#0f172a" />
@@ -409,38 +409,30 @@ body{height:100dvh;overflow:hidden}
 </style>
 <style>
 #boardScreen .yard-page-content{max-width:none;padding-inline:10px}
-.site-map{display:grid;grid-template-columns:max-content minmax(112px,1fr) minmax(0,max-content);grid-template-rows:auto auto 1fr;align-items:start;margin-bottom:10px}
+.site-map{display:grid;grid-template-columns:max-content max-content minmax(0,max-content);grid-template-rows:auto 1fr;gap:10px;align-items:start;margin-bottom:10px}
 .site-east{display:contents}
-.site-building-300{grid-column:1;grid-row:1/4;align-self:stretch;margin-bottom:0;position:relative;display:grid;grid-template-columns:62px calc(var(--building-tile-thickness) + var(--building-tile-inset));gap:10px;width:max-content;max-width:100%}
-.site-building-300 .building-body{margin:0;writing-mode:vertical-rl;block-size:var(--building-tile-thickness);transform:rotate(180deg)}
-#b300{flex-direction:column;justify-content:flex-end;gap:11px;width:auto;min-width:0}
-#b300 .dock-cell{flex:0 0 auto}
-#b300 .dock-static-note{height:auto;min-height:0}
-#b300 .dock-static-note:empty{display:none}
-#b300 .dock-trailer-target{height:auto;min-height:11px}
+.site-allen,.site-building-300{grid-row:1/3;align-self:stretch;margin-bottom:0;position:relative;display:grid;grid-template-columns:62px calc(var(--building-tile-thickness) + var(--building-tile-inset));gap:10px;width:max-content;max-width:100%}
+.site-allen{grid-column:1}.site-building-300{grid-column:2}
+:is(.site-allen,.site-building-300) .building-body{margin:0;writing-mode:vertical-rl;block-size:var(--building-tile-thickness);transform:rotate(180deg)}
+:is(#b300,#allenDocks){flex-direction:column;justify-content:flex-end;gap:11px;width:auto;min-width:0}
+:is(#b300,#allenDocks) .dock-cell{flex:0 0 auto}
+:is(#b300,#allenDocks) .dock-static-note{height:auto;min-height:0}
+:is(#b300,#allenDocks) .dock-static-note:empty{display:none}
+:is(#b300,#allenDocks) .dock-trailer-target{height:auto;min-height:11px}
 .site-east>.dock-board-panel{min-width:0;justify-self:stretch}
 .site-building-100{grid-column:3;grid-row:1}
-.site-building-200{grid-column:3;grid-row:3;align-self:stretch;margin-bottom:0}
+.site-building-200{grid-column:3;grid-row:2;align-self:stretch;margin-bottom:0}
 .site-east .dock-scroll{overflow:visible}
 .site-east .dock-row{width:auto;min-width:0;flex-wrap:wrap}
-.site-east .yard-label{grid-column:3;grid-row:2;margin-inline:0}
-.site-map .yard-label strong{font-size:18px;line-height:1}
-.site-street,.site-road,.site-dock-road{display:block;color:var(--border);pointer-events:none}
-.site-street{grid-column:2;grid-row:1/4;align-self:stretch;width:6px;margin-left:calc(50% - 40px);background:currentColor}
-.site-road{position:relative;grid-column:2;grid-row:2;align-self:stretch}
-.site-road::before,.site-road::after{content:"";position:absolute;background:currentColor}
-.site-road::before{top:31px;left:4px;right:0;height:6px}
-.site-road::after{top:-16px;bottom:0;right:43px;width:6px}
-.site-side-parking{grid-column:2;justify-self:end;align-self:stretch;width:92px;height:auto;margin:0}
-.site-side-parking strong{transform:rotate(-90deg);white-space:nowrap}
-.site-parking-100{grid-row:1;margin-bottom:16px}
-.site-parking-200{grid-row:3}
-.site-dock-road{position:absolute;inset:-8px;border:4px solid currentColor;border-radius:18px}
 @media(max-width:760px){
- .site-map{grid-template-columns:minmax(0,1fr);grid-template-rows:auto;gap:12px}
- .site-building-300{grid-row:1}
- .site-building-100,.site-east .yard-label,.site-building-200{grid-column:1;grid-row:auto}
- .site-street,.site-road,.site-dock-road,.site-side-parking,.yard-road-entry{display:none}
+ .site-map{grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(4,auto);gap:10px}
+ .site-map .site-building-100{grid-area:1 / 1}
+ .site-map .site-building-200{grid-area:2 / 1}
+ .site-map .site-building-300{grid-area:3 / 1}
+ .site-map .site-allen{grid-area:4 / 1}
+ .site-map :is(.site-allen,.site-building-300){grid-template-columns:minmax(0,1fr);width:100%;box-sizing:border-box}
+ .site-map :is(.site-allen,.site-building-300) .building-body{writing-mode:horizontal-tb;block-size:auto;transform:none}
+ .site-map :is(#b300,#allenDocks){flex-direction:row;flex-wrap:wrap;justify-content:flex-start}
 }
 .yard-workspace .dock-history-panel .activity-title-row,.yard-workspace .dock-history-panel .activity-search-wrap{width:100%;min-width:0}
 .yard-workspace .dock-history-panel .activity-search{flex:1;min-width:0}
@@ -509,34 +501,14 @@ body{height:100dvh;overflow:hidden}
   flex:auto;
   max-height:180px;
 }
-#boardScreen[data-yard-role="Driver"] :is(.site-street,.site-road,.site-dock-road,.site-side-parking,.yard-outline) {
-  display:none;
-}
 #boardScreen[data-yard-role="Driver"] .site-building-100 { grid-area:1 / 1; margin-bottom:0; }
-#boardScreen[data-yard-role="Driver"] .site-east > .yard-label {
-  grid-area:2 / 1;
-  height:auto;
-  margin:0;
-}
-#boardScreen[data-yard-role="Driver"] .site-building-200 { grid-area:3 / 1; }
-#boardScreen[data-yard-role="Driver"] .site-building-300 {
-  grid-area:4 / 1;
-  grid-template-columns:minmax(0,1fr);
-  width:100%;
-  box-sizing:border-box;
-}
-#boardScreen[data-yard-role="Driver"] .site-building-300 .building-body {
-  writing-mode:horizontal-tb;
-  block-size:auto;
-  transform:none;
-}
-#boardScreen[data-yard-role="Driver"] #b300 {
-  flex-direction:row-reverse;
-  flex-wrap:wrap;
-  justify-content:flex-end;
-  width:auto;
-  min-width:0;
-}
+#boardScreen[data-yard-role="Driver"] .site-building-200 { grid-area:2 / 1; }
+#boardScreen[data-yard-role="Driver"] .site-building-300 { grid-area:3 / 1; }
+#boardScreen[data-yard-role="Driver"] .site-allen { grid-area:4 / 1; }
+#boardScreen[data-yard-role="Driver"] :is(.site-allen,.site-building-300){grid-template-columns:minmax(0,1fr);width:100%;box-sizing:border-box}
+#boardScreen[data-yard-role="Driver"] :is(.site-allen,.site-building-300) .building-body{writing-mode:horizontal-tb;block-size:auto;transform:none}
+#boardScreen[data-yard-role="Driver"] #b300{flex-direction:row-reverse;flex-wrap:wrap;justify-content:flex-end}
+#boardScreen[data-yard-role="Driver"] #allenDocks{flex-direction:row;flex-wrap:wrap;justify-content:flex-start}
 
 /* Keep requests directly above the map in Driver view. */
 #boardScreen[data-yard-role="Driver"] .board-main > #dockRequestsPanel {
@@ -665,40 +637,20 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
     <div class="board-grid">
       <div class="board-main">
     <div class="site-map">
+      <section class="panel dock-board-panel site-allen" aria-label="Allen facility">
+        <div id="allenDocks" class="dock-row"></div>
+        <div class="building-body">ALLEN</div>
+      </section>
       <section class="panel dock-board-panel site-building-300" aria-label="Building 300, west-side docks">
-        <div class="site-dock-road" aria-hidden="true"></div>
         <div id="b300" class="dock-row"></div>
         <div class="building-body">BUILDING 300</div>
       </section>
-      <div class="site-street" aria-hidden="true"></div>
-      <div class="site-road" aria-hidden="true"></div>
-      <div class="yard-label site-side-parking site-parking-100" role="img" aria-label="Parking beside Building 100">
-        <svg class="yard-outline" viewBox="0 0 120 1000" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-          <path d="M60 958V1000 M60 28L98 64V920L60 958L20 920V64Z" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
-        </svg>
-        <strong>Parking</strong>
-      </div>
-      <div class="yard-label site-side-parking site-parking-200" role="img" aria-label="Parking beside Building 200">
-        <svg class="yard-outline" viewBox="0 0 120 1000" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-          <path d="M60 0V28 M60 28L98 64V920L60 958L20 920V64Z" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
-        </svg>
-        <strong>Parking</strong>
-      </div>
       <div class="site-east">
         <section class="panel dock-board-panel site-building-100">
           <div class="building-body">BUILDING 100</div>
           <div class="dock-scroll"><div id="b100" class="dock-row thirty"></div></div>
         </section>
 
-        <div class="yard-label">
-          <svg class="yard-outline" viewBox="0 0 1000 120" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-            <g fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke">
-              <path class="yard-road-entry" d="M0 60H28"/>
-              <path d="M28 60L64 22H920L958 60L920 100H64Z"/>
-            </g>
-          </svg>
-          <strong>Parking</strong>
-      </div>
 
       <section class="panel dock-board-panel site-building-200">
         <div class="dock-scroll"><div id="b200Parking" class="dock-row twenty-four"></div></div>
@@ -1460,7 +1412,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
     function renderTrailerActivity(){
       trailerActivityList.innerHTML=trailerActivityRows.length?trailerActivityRows.map(row=>{
         const who=row.changed_by_email?userName(row.changed_by_email):"Unknown user";
-        return `<div class="activity-item"><div><strong>${safe(row.trailer_number)}</strong> · <span class="trailer-activity-action ${row.action==="Attached"?"attached":"released"}">${safe(row.action)}</span></div><div>Building ${row.building} · Dock ${dockNumber(row.dock_number,row.building)}</div><div class="time">${new Date(row.changed_at).toLocaleString()} · ${safe(who)}</div></div>`;
+        return `<div class="activity-item"><div><strong>${safe(row.trailer_number)}</strong> · <span class="trailer-activity-action ${row.action==="Attached"?"attached":"released"}">${safe(row.action)}</span></div><div>${dockBuildingName(row.building)} · Dock ${dockNumber(row.dock_number,row.building)}</div><div class="time">${new Date(row.changed_at).toLocaleString()} · ${safe(who)}</div></div>`;
       }).join(""):'<div class="activity-empty">No trailer activity yet.</div>';
     }
     async function loadTrailerActivity(reset=true){
@@ -1599,7 +1551,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
           if(incoming.length){
             const row=incoming[0];
             showYardNotice("request",incoming.length===1?"New yard request":incoming.length+" new yard requests",
-              incoming.length===1?"Building "+row.building+", Dock "+dockNumber(row.dock_number,row.building):"Open the request queue to review them.",()=>{
+              incoming.length===1?dockBuildingName(row.building)+", Dock "+dockNumber(row.dock_number,row.building):"Open the request queue to review them.",()=>{
                 requestsPanel.scrollIntoView({block:"start"});
                 $("requestsTitle").focus({preventScroll:true});
               });
@@ -1783,7 +1735,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
         if([...docks.values()].some(d=>d.move_to_building&&d.move_instruction_at))renderEverything();
       },5000);
     }
-    function dockLabel(d){return `B${d.building} D${dockNumber(d.dock_number,d.building)}`}
+    function dockLabel(d){return `${d.building===400?"Allen":"B"+d.building} D${dockNumber(d.dock_number,d.building)}`}
     function clearBatchSelection(render=true){
       batchSelectedDockIds.clear();
       if(render)renderEverything();
@@ -2005,7 +1957,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
       renderEverything();
       await loadHistory();
     }
-    function renderEverything(){renderRow("b300",rowDocks(300,"Opposite Side",false));renderRow("b100",rowDocks(100,"Parking Lot",false));renderRow("b200Parking",rowDocks(200,"Parking Lot",true));renderRow("b200Opposite",rowDocks(200,"Opposite Side",false));renderSummary();renderTrailerLists();access.apply()}
+    function renderEverything(){renderRow("allenDocks",rowDocks(400,"Opposite Side"));renderRow("b300",rowDocks(300,"Opposite Side",false));renderRow("b100",rowDocks(100,"Parking Lot",false));renderRow("b200Parking",rowDocks(200,"Parking Lot",true));renderRow("b200Opposite",rowDocks(200,"Opposite Side",false));renderSummary();renderTrailerLists();access.apply()}
     let dockGroups=[],groupChannel=null,groupLoadVersion=0;
     async function loadDockGroups(){const token=++groupLoadVersion;const r=await supabase.from("dock_groups").select("*").order("title");if(r.error)throw r.error;if(token!==groupLoadVersion)return;dockGroups=r.data||[];renderDockGroupBar();}
     function renderDockGroupBar(){
@@ -2380,7 +2332,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
         const flag=indicator?`<span class="dock-activity-flag ${indicator.flag}" title="${safe(indicator.status)}" aria-label="${safe(indicator.status)}"></span>`:"";
         b.innerHTML=`${flag}<div class="dock-number">${dockNumber(d.dock_number,d.building)}</div><div class="dock-status ${st==="Custom"?"custom-label":""}"><span class="dock-status-default">${safe(statusDisplay)}</span><span class="dock-transfer-label" data-no-translate></span></div>${moveLabel(d)?`<div class="dock-move">${safe(moveLabel(d))}</div>`:""}`;
         b.dataset.dockStatus=st==="Empty Trailer"&&d.empty_availability?"Empty-"+d.empty_availability:statusDisplay;
-        b.dataset.dockLabel=`Building ${d.building}, dock ${dockNumber(d.dock_number,d.building)}, [status]${moveLabel(d)?", "+moveLabel(d)+(moveAge?`, timer ${moveAge.paused?"paused at ":""}${Math.floor(moveAge.minutes)} minutes`:""):""}${indicator?", activity "+indicator.status:""}`;
+        b.dataset.dockLabel=`${dockBuildingName(d.building)}, dock ${dockNumber(d.dock_number,d.building)}, [status]${moveLabel(d)?", "+moveLabel(d)+(moveAge?`, timer ${moveAge.paused?"paused at ":""}${Math.floor(moveAge.minutes)} minutes`:""):""}${indicator?", activity "+indicator.status:""}`;
         renderDockTransfer(b,d.id);
 
         b.addEventListener("pointerdown",e=>{
@@ -2593,7 +2545,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
       actionBackdrop.toggleAttribute("data-driver-dock",driver);
       driverDockActions.hidden=!driver;
       if(driver){
-        actionTitle.textContent=`B: ${d.building} D:${dockNumber(d.dock_number,d.building)}`;
+        actionTitle.textContent=d.building===400?`Allen D:${dockNumber(d.dock_number,d.building)}`:`B: ${d.building} D:${dockNumber(d.dock_number,d.building)}`;
         modalMessage.style.color="";modalMessage.textContent="";
         refreshDownedDockWarning();actionBackdrop.classList.remove("hidden");
         driverDockButtons[0].focus({preventScroll:true});
@@ -2608,7 +2560,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
       initialCustomStatusText=String(d.custom_status_text||"");
       const currentInstructionType=activeInstructionType(d);
       pendingMove={type:currentInstructionType,building:d.move_to_building==null?null:Number(d.move_to_building),dock:d.move_to_dock_number==null?null:Number(d.move_to_dock_number),group:d.move_to_group||null,changed:false,clear:false};
-      actionTitle.textContent=`B: ${d.building} D:${dockNumber(d.dock_number,d.building)}`;
+      actionTitle.textContent=d.building===400?`Allen D:${dockNumber(d.dock_number,d.building)}`:`B: ${d.building} D:${dockNumber(d.dock_number,d.building)}`;
       renderDockTransferPlan(id);
 
       statusSelect.value=initialStatus;
@@ -3062,7 +3014,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
             ?'<div class="activity-hint">Complete Seal Check using the DONE button on the dock</div>'
             :"";
         return `<div class="activity-item ${actionable?"actionable":""}" data-activity-id="${h.id}" ${actionable?'tabindex="0" role="button"':''}>
-          <div class="activity-topline"><div class="activity-copy"><div><strong>${pending?`B: ${h.building} D: ${dockNumber(h.dock_number,h.building)}`:`Building ${h.building} Dock ${dockNumber(h.dock_number,h.building)}`}</strong>: ${parts.join(" · ")}</div>${completed?"":`<div class="time">Created: ${new Date(h.changed_at).toLocaleString()} · ${originalWho}${transferRef}</div>`}${responseLine}${hint}</div>${badge}${pending&&canReorderRequests()?'<button type="button" class="request-grip" aria-label="Reorder request with Up and Down arrow keys" title="Drag to reorder"><span class="request-grip-icon" aria-hidden="true"></span></button>':""}</div>${controls}</div>`
+          <div class="activity-topline"><div class="activity-copy"><div><strong>${pending?`${h.building===400?"Allen":"B: "+h.building} D: ${dockNumber(h.dock_number,h.building)}`:`${dockBuildingName(h.building)} Dock ${dockNumber(h.dock_number,h.building)}`}</strong>: ${parts.join(" · ")}</div>${completed?"":`<div class="time">Created: ${new Date(h.changed_at).toLocaleString()} · ${originalWho}${transferRef}</div>`}${responseLine}${hint}</div>${badge}${pending&&canReorderRequests()?'<button type="button" class="request-grip" aria-label="Reorder request with Up and Down arrow keys" title="Drag to reorder"><span class="request-grip-icon" aria-hidden="true"></span></button>':""}</div>${controls}</div>`
       }).join("");
       if(!pending&&activitySearch.value.trim()&&historySearchIds.length&&historySearchIndex>=0){
         const id=historySearchIds[historySearchIndex];
@@ -3108,7 +3060,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
       const source=docks.get(activity.dock_id);
       const destinations=[...docks.values()]
         .filter(d=>choices.length?choices.includes(d.id):relocate
-          ?d.id!==activity.dock_id&&!d.is_hidden&&normalizedStatus(d.status)==="Open Dock"&&!d.trailer_number&&!activeInstructionType(d)
+          ?d.id!==activity.dock_id&&(d.building===400)===(activity.building===400)&&!d.is_hidden&&normalizedStatus(d.status)==="Open Dock"&&!d.trailer_number&&!activeInstructionType(d)
           :Number(d.building)===building&&(!activity.new_move_to_group||activity.new_move_to_group.dock_ids.includes(d.id)))
         .sort((a,b)=>a.building-b.building||dockPosition(a.building,a.dock_number)-dockPosition(b.building,b.dock_number));
 
@@ -3121,7 +3073,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
         const button=document.createElement("button");
         button.type="button";
         button.className="dock-dest completion-dock-btn";
-        button.textContent=relocate||choices.length?`B${dest.building} D${dockNumber(dest.dock_number,dest.building)}`:String(dest.dock_number);
+        button.textContent=relocate||choices.length?dockLabel(dest):String(dest.dock_number);
 
         const isSource=source&&String(dest.id)===String(source.id);
         const open=normalizedStatus(dest.status)==="Open Dock";
@@ -3297,7 +3249,8 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
       if((e.key==="Enter"||e.key===" ")&&e.target.matches(".activity-item.actionable")){e.preventDefault();const id=String(e.target.dataset.activityId);expandedActivityId=String(expandedActivityId??"")===id?null:id;renderRequests()}
     });
     function renderChangedDockRows(changed){
-      const ids=new Set(changed.filter(Boolean).map(d=>d.building===300?"b300":d.building===100?"b100":d.side==="Parking Lot"?"b200Parking":"b200Opposite"));
+      const ids=new Set(changed.filter(Boolean).map(d=>d.building===400?"allenDocks":d.building===300?"b300":d.building===100?"b100":d.side==="Parking Lot"?"b200Parking":"b200Opposite"));
+      if(ids.has("allenDocks"))renderRow("allenDocks",rowDocks(400,"Opposite Side"));
       if(ids.has("b300"))renderRow("b300",rowDocks(300,"Opposite Side",false));
       if(ids.has("b100"))renderRow("b100",rowDocks(100,"Parking Lot",false));
       if(ids.has("b200Parking"))renderRow("b200Parking",rowDocks(200,"Parking Lot",true));

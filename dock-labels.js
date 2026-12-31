@@ -4,3 +4,5 @@
 };})();
 function dockNumber(number,building){return window.DockLabels.number(building,number)}
 function dockPosition(building,number){return window.DockLabels.position(building,number)}
+
+function dockBuildingName(building){return Number(building)===400?"Allen":"Building "+building}
