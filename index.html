@@ -272,7 +272,7 @@ html[data-theme="dark"] .yard-nav-primary a[aria-current="page"]{color:#fff}
 <link rel="stylesheet" href="access-control.css?v=20261009-roles">
 <script src="word-fit.js?v=20261026-stable-nav" defer></script>
 <script src="popup-dismiss.js?v=20261016" defer></script>
-<script src="site-language.js?v=20261228-selected-language" defer></script><script src="yard-push.js?v=20261228" defer></script><script src="yard-account.js?v=20261228-push" defer></script>
+<script src="site-language.js?v=20261228-selected-language" defer></script><script src="yard-push.js?v=20261228" defer></script><script src="yard-account.js?v=20261231-ringtones" defer></script>
 <style id="yard-header-first-paint">
     .topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:16px}
     .topbar-brand{display:flex;align-items:center;gap:16px;min-width:0}
@@ -607,6 +607,11 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
 #driverDockActions:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 #driverDockActions button{min-height:44px}
 </style>
+<style>
+.ringtone-controls{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center;margin:10px 0}
+.ringtone-controls label{grid-column:1/-1}
+.ringtone-controls select{min-width:0}
+</style>
 </head>
 <body>
 <div id="app">
@@ -639,6 +644,16 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
         </label>
         <button id="yardChatUnread" type="button" aria-controls="yardTeamChat" hidden>Chat <span></span></button>
         <label class="sound-controls"><span aria-hidden="true">🔊</span><input id="soundVolume" type="range" min="0" max="1" step="0.01" value="0.5" aria-label="Sound volume"></label>
+        <div class="ringtone-controls">
+          <label for="yardRingtone">Notification tone</label>
+          <select id="yardRingtone">
+            <option value="default">Default chimes</option>
+            <option value="buzzer">Industrial buzzer</option>
+            <option value="horn">Double horn</option>
+            <option value="alarm">Alternating alarm</option>
+          </select>
+          <button id="previewYardRingtone" type="button" class="secondary">Preview</button>
+        </div>
         <button id="userEmail" class="user-email" type="button" aria-haspopup="dialog" aria-label="Account Options"></button><small id="dockRoleLabel"></small><button id="signOutBtn" class="secondary small">Sign out</button>
       </div>
     </header>
@@ -1149,10 +1164,16 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
       applyTheme(stored==="dark"?"dark":"light",false);
     }
 
+    const yardRingtone=$("yardRingtone"),ringtonePreview=$("previewYardRingtone");
+    const ringtoneKey="live-trailer-board-ringtone-v1";
+    let ringtone="default",previewingRingtone=false;
     function loadSoundPreferences(){
       try{
         const enabled=localStorage.getItem(SOUND_ENABLED_KEY);
         const preference=localStorage.getItem(SOUND_VOLUME_KEY);
+        const savedTone=localStorage.getItem(ringtoneKey);
+        if([...yardRingtone.options].some(option=>option.value===savedTone))ringtone=savedTone;
+        yardRingtone.value=ringtone;
         const stored=preference===null?NaN:Number(preference);
         if(Number.isFinite(stored)&&stored>=0&&stored<=1)soundLevel=stored;
         if(enabled==="false")soundLevel=0;
@@ -1162,6 +1183,8 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
     }
     function renderSoundControls(){
       soundVolume.disabled=!Boolean(window.AudioContext||window.webkitAudioContext);
+      yardRingtone.disabled=soundVolume.disabled;
+      ringtonePreview.disabled=soundVolume.disabled||!soundEnabled;
       soundVolume.value=String(soundLevel);
       soundVolume.setAttribute("aria-valuetext",Math.round(soundLevel*100)+"%");
     }
@@ -1197,10 +1220,32 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
       osc.connect(gain);gain.connect(ctx.destination);
       osc.start(start);osc.stop(start+duration+.025);
     }
+    function playRingtone(ctx,kind){
+      const request=kind==="new-request";
+      if(ringtone==="buzzer"){
+        scheduleTone(ctx,540,0,.16,.94,"square");
+        if(request)scheduleTone(ctx,540,.23,.2,.94,"square");
+      }else if(ringtone==="horn"){
+        scheduleTone(ctx,220,0,.18,.92,"sawtooth");
+        scheduleTone(ctx,330,0,.18,.46,"square");
+        if(request){
+          scheduleTone(ctx,220,.24,.22,.92,"sawtooth");
+          scheduleTone(ctx,330,.24,.22,.46,"square");
+        }
+      }else if(ringtone==="alarm"){
+        scheduleTone(ctx,920,0,.13,.88,"square");
+        scheduleTone(ctx,640,.16,.14,.88,"square");
+        if(request)scheduleTone(ctx,920,.34,.19,.88,"square");
+      }
+    }
     function playSound(kind){
       if(!soundEnabled)return;
       const ctx=unlockAudio();
       if(!ctx||ctx.state!=="running")return;
+      if(ringtone!=="default"&&(kind==="chat-message"||kind==="new-request")){
+        playRingtone(ctx,kind);
+        return;
+      }
       if(kind==="chat-message"){
         scheduleTone(ctx,860,0,.09,.5,"sine");
         scheduleTone(ctx,1290,.006,.065,.16,"sine");
@@ -3456,9 +3501,24 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
       lastHornPreview=performance.now();
       playSound("warning");
     }
+    yardRingtone.addEventListener("change",()=>{
+      ringtone=yardRingtone.value;
+      try{localStorage.setItem(ringtoneKey,ringtone)}catch(_err){}
+    });
+    ringtonePreview.addEventListener("click",async event=>{
+      if(previewingRingtone)return;
+      const ctx=unlockAudio(event);
+      if(!ctx)return;
+      previewingRingtone=true;
+      try{
+        if(ctx.state!=="running")await ctx.resume();
+        if(ctx.state==="running")playSound("new-request");
+      }catch(_err){}finally{previewingRingtone=false;}
+    });
     soundVolume.addEventListener("input",()=>{
       soundLevel=Number(soundVolume.value);
       soundEnabled=soundLevel>0;
+      ringtonePreview.disabled=!soundEnabled;
       soundVolume.setAttribute("aria-valuetext",Math.round(soundLevel*100)+"%");
     });
     soundVolume.addEventListener("change",()=>{

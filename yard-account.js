@@ -48,7 +48,7 @@ function watchLatestBoardSession(client,clearDeviceSession){
  const signOut=document.getElementById("signOutBtn")||document.getElementById("signOut");
  if(signOut){signOut.type="button";const actions=document.createElement("div");actions.style.marginTop="20px";actions.appendChild(signOut);dialog.appendChild(actions);}
  const audio=document.createElement("section");audio.className="yard-account-audio";audio.innerHTML="<h3>Sound & Voice</h3>";
- for(const selector of [".sound-controls",".voice-controls"]){const control=document.querySelector(".topbar-actions "+selector);if(control)audio.appendChild(control)}
+ for(const selector of [".sound-controls",".ringtone-controls",".voice-controls"]){const control=document.querySelector(".topbar-actions "+selector);if(control)audio.appendChild(control)}
  dialog.querySelector("#yardAccountLanguage").previousElementSibling.before(audio);
  const dockMap=document.querySelector("#boardScreen .site-map");
  if(dockMap){
