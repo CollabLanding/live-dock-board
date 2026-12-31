@@ -1959,7 +1959,12 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
     }
     function renderEverything(){renderRow("allenDocks",rowDocks(400,"Opposite Side"));renderRow("b300",rowDocks(300,"Opposite Side",false));renderRow("b100",rowDocks(100,"Parking Lot",false));renderRow("b200Parking",rowDocks(200,"Parking Lot",true));renderRow("b200Opposite",rowDocks(200,"Opposite Side",false));renderSummary();renderTrailerLists();access.apply()}
     let dockGroups=[],groupChannel=null,groupLoadVersion=0;
-    async function loadDockGroups(){const token=++groupLoadVersion;const r=await supabase.from("dock_groups").select("*").order("title");if(r.error)throw r.error;if(token!==groupLoadVersion)return;dockGroups=r.data||[];renderDockGroupBar();}
+    async function loadDockGroups(){const token=++groupLoadVersion;const r=await supabase.from("dock_groups").select("*").order("title");if(r.error)throw r.error;if(token!==groupLoadVersion)return;dockGroups=r.data||[];renderDockGroupBar();
+      if(pendingMoveCompletion&&!moveCompletionBusy&&!moveCompletionBackdrop.classList.contains("hidden")){
+        const {historyId,activity}=pendingMoveCompletion;
+        openMoveCompletionPicker(historyId,activity);
+      }
+    }
     function renderDockGroupBar(){
       const bar=$("dockGroupBar");bar.replaceChildren();
       if(pendingMove?.type!=="Move")return;
@@ -3043,8 +3048,13 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
 
     function openMoveCompletionPicker(historyId,activity){
       const relocate=activity.new_instruction_type==="Relocate",swap=activity.new_instruction_type==="Swap";
-      const choices=dockChoices(activity.new_move_to_group);
+      const group=activity.new_move_to_group;
+      const choices=dockChoices(group);
       const building=Number(activity.new_move_to_building);
+      const namedGroup=group?.id&&group.kind!=="dock_choices"
+        ?dockGroups.find(saved=>saved.id===group.id&&Number(saved.building)===building)
+        :null;
+      const groupDocks=namedGroup?.dock_ids??group?.dock_ids;
       if(!relocate&&!building){
         alert("This Move is missing its destination building.");
         return;
@@ -3061,7 +3071,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
       const destinations=[...docks.values()]
         .filter(d=>choices.length?choices.includes(d.id):relocate
           ?d.id!==activity.dock_id&&(d.building===400)===(activity.building===400)&&!d.is_hidden&&normalizedStatus(d.status)==="Open Dock"&&!d.trailer_number&&!activeInstructionType(d)
-          :Number(d.building)===building&&(!activity.new_move_to_group||activity.new_move_to_group.dock_ids.includes(d.id)))
+          :Number(d.building)===building&&(!group||(groupDocks||[]).includes(d.id)))
         .sort((a,b)=>a.building-b.building||dockPosition(a.building,a.dock_number)-dockPosition(b.building,b.dock_number));
 
       if(!destinations.length){
@@ -3081,7 +3091,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
           button.classList.add("source");
           button.disabled=true;
           button.title="This is the source dock";
-        }else if(dest.is_hidden||(swap?open||!!activeInstructionType(dest):!open||(choices.length>0&&(dest.trailer_number||activeInstructionType(dest))))){
+        }else if(dest.is_hidden||(swap?open||!!activeInstructionType(dest):!open||(group&&(dest.trailer_number||activeInstructionType(dest))))){
           button.classList.add("occupied");
           button.disabled=true;
           button.title=`Currently ${STATUS_META[normalizedStatus(dest.status)]?.short||dest.status}`;
@@ -3134,7 +3144,7 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
           return;
         }
         const {data:activity,error:readError}=await supabase.from("dock_history").select("id,dock_id,new_move_to_building,new_move_to_dock_number,new_move_to_group,new_instruction_type,activity_status").eq("id",historyId).single();if(readError)throw readError;
-        if(status==="Done"&&(dockChoices(activity.new_move_to_group).length||activity.new_instruction_type==="Relocate"||String(activity.new_instruction_type||"Move")==="Move"&&activity.new_move_to_building!=null)&&activity.new_move_to_dock_number==null&&activity.activity_status!=="Done"){pendingLocalActivitySounds.delete(soundKey);openMoveCompletionPicker(historyId,activity);return}
+        if(status==="Done"&&(dockChoices(activity.new_move_to_group).length||activity.new_instruction_type==="Relocate"||String(activity.new_instruction_type||"Move")==="Move"&&activity.new_move_to_building!=null)&&activity.new_move_to_dock_number==null&&activity.activity_status!=="Done"){pendingLocalActivitySounds.delete(soundKey);if(activity.new_move_to_group?.id)await loadDockGroups();openMoveCompletionPicker(historyId,activity);return}
         if(!await confirmDownedTrailers("Update move activity to "+status,[activity.dock_id,...destinationDockIds(activity.new_move_to_building,activity.new_move_to_dock_number)])){pendingLocalActivitySounds.delete(soundKey);return}
         const {error}=await supabase.rpc("respond_dock_activity",{p_history_id:historyId,p_status:status});if(error)throw error;
         activityStatusCache.set(historyId,status);pendingLocalActivitySounds.delete(soundKey);const sound=activitySoundKind(status);if(sound)playSound(sound);expandedActivityId=historyId;
