@@ -209,7 +209,7 @@ async function loadTrailerHistory(){
     const trailerId=historyTrailer.id;
     const [result,latest]=await Promise.all([
       sb.from("trailer_history_records")
-        .select("id,changed_at,previous_status,new_status,previous_notes,new_notes,previous_location,new_location,previous_dock_status,new_dock_status")
+        .select("id,changed_at,previous_status,new_status,previous_notes,new_notes,previous_location,new_location,previous_dock_status,new_dock_status,transfer_assignment")
         .eq("trailer_id",trailerId).gt("id",historyCursor)
         .order("id").limit(historyPageSize+1),
       historyCursor?null:sb.from("trailer_change_history")
@@ -245,6 +245,13 @@ async function loadTrailerHistory(){
       }
       if(change.new_dock_status!==null){
         addLine("Trailer status at dock: "+(change.previous_dock_status?change.previous_dock_status+" → ":"")+change.new_dock_status);
+      }
+      if(change.transfer_assignment){
+        const {action,move_number,driver,origin,destination,scheduled_date}=change.transfer_assignment;
+        addLine("Transfers: "+(action==="Unassigned"?"Trailer removed":"Trailer assigned")+(move_number!=null?" · Move #"+move_number:""));
+        const route=[origin,destination].filter(Boolean).join(" → ");
+        const details=[route,driver&&driver!=="Planning"?driver:"",scheduled_date].filter(Boolean).join(" · ");
+        if(details)addLine(details);
       }
       historyEntries.append(entry);
     }
