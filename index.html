@@ -1209,33 +1209,28 @@ html[data-theme="dark"] .request-drag-ghost{border-color:#69a8d2;background:rgba
         return audioContext;
       }catch(_err){return null}
     }
-    function scheduleTone(ctx,frequency,startOffset,duration,amp=.7,type="sine"){
+    function scheduleTone(ctx,frequency,startOffset,duration,amp=.7,type="sine",sustain=false){
       const start=ctx.currentTime+startOffset;
       const osc=ctx.createOscillator(),gain=ctx.createGain();
       osc.type=type;osc.frequency.setValueAtTime(frequency,start);
       const peak=Math.max(.0001,.285*soundLevel*amp);
       gain.gain.setValueAtTime(.0001,start);
-      gain.gain.exponentialRampToValueAtTime(peak,start+.012);
+      gain.gain.exponentialRampToValueAtTime(peak,start+(sustain?.004:.012));
+      if(sustain)gain.gain.setValueAtTime(peak,start+duration-.025);
       gain.gain.exponentialRampToValueAtTime(.0001,start+duration);
       osc.connect(gain);gain.connect(ctx.destination);
       osc.start(start);osc.stop(start+duration+.025);
     }
     function playRingtone(ctx,kind){
       const request=kind==="new-request";
-      if(ringtone==="buzzer"){
-        scheduleTone(ctx,540,0,.16,.94,"square");
-        if(request)scheduleTone(ctx,540,.23,.2,.94,"square");
-      }else if(ringtone==="horn"){
-        scheduleTone(ctx,220,0,.18,.92,"sawtooth");
-        scheduleTone(ctx,330,0,.18,.46,"square");
-        if(request){
-          scheduleTone(ctx,220,.24,.22,.92,"sawtooth");
-          scheduleTone(ctx,330,.24,.22,.46,"square");
-        }
-      }else if(ringtone==="alarm"){
-        scheduleTone(ctx,920,0,.13,.88,"square");
-        scheduleTone(ctx,640,.16,.14,.88,"square");
-        if(request)scheduleTone(ctx,920,.34,.19,.88,"square");
+      const buzzer=[[720,0,.29,2.25,"square"],[1900,0,.27,.43,"triangle"]];
+      const horn=[[330,0,.32,1.72,"sawtooth"],[495,0,.30,.96,"square"]];
+      const alarm=[[1470,0,.18,2.35,"square"],[920,.2,.19,2.35,"square"]];
+      const pattern=ringtone==="buzzer"?buzzer:ringtone==="horn"?horn:alarm;
+      const repeatAt=ringtone==="alarm"?.45:.39;
+      for(const [frequency,offset,duration,amp,type] of pattern){
+        scheduleTone(ctx,frequency,offset,duration,amp,type,true);
+        if(request)scheduleTone(ctx,frequency,offset+repeatAt,duration,amp,type,true);
       }
     }
     function playSound(kind){
